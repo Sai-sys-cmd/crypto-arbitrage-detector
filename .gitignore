@@ -1,3 +1,13 @@
 notes/
 CLAUDE.md
 .DS_Store
+
+.gradle/
+build/
+
+bin/
+.classpath
+.project
+.settings/
+.vscode/
+.idea/
