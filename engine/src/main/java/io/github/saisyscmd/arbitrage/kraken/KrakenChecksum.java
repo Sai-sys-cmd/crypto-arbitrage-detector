@@ -1,5 +1,6 @@
 package io.github.saisyscmd.arbitrage.kraken;
 
+import io.github.saisyscmd.arbitrage.book.BookSnapshot;
 import io.github.saisyscmd.arbitrage.book.OrderBook;
 import io.github.saisyscmd.arbitrage.book.PriceLevel;
 import java.math.BigDecimal;
@@ -14,7 +15,8 @@ final class KrakenChecksum {
   private KrakenChecksum() {}
 
   static long of(OrderBook book) {
-    String input = digits(book.topAsks(LEVELS)) + digits(book.topBids(LEVELS));
+    BookSnapshot top = book.snapshot(LEVELS);
+    String input = digits(top.asks()) + digits(top.bids());
     CRC32 crc = new CRC32();
     crc.update(input.getBytes(StandardCharsets.US_ASCII));
     return crc.getValue();
