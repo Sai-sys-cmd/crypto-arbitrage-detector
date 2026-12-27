@@ -1,3 +1,13 @@
 spring:
   application:
     name: engine
+
+kraken:
+  enabled: true
+  url: wss://ws.kraken.com/v2
+  symbols: [BTC/USD, ETH/USD, ETH/BTC]
+  depth: 25
+  # Kraken sends a heartbeat about once a second, so a long silence means the connection is dead.
+  silence-timeout: 10s
+  # Kraken asks clients to wait at least 5 seconds between attempts during an outage.
+  reconnect-delay: 5s
