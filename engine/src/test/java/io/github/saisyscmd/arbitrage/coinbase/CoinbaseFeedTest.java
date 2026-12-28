@@ -72,6 +72,17 @@ class CoinbaseFeedTest {
     awaitBestBid("50");
   }
 
+  @Test
+  void triesAgainAfterARejectedSubscribe() throws IOException {
+    coinbase.bidPrice = "60";
+    coinbase.rejectNextSubscribe = true;
+    coinbase.loseAMessage();
+    coinbase.sendUpdate("104");
+
+    awaitBestBid("60");
+    assertThat(coinbase.rejectNextSubscribe).isFalse();
+  }
+
   private void awaitBestBid(String price) {
     await()
         .atMost(Duration.ofSeconds(5))

@@ -9,6 +9,7 @@ import org.springframework.web.socket.handler.TextWebSocketHandler;
 class FakeCoinbase extends TextWebSocketHandler {
 
   volatile String bidPrice;
+  volatile boolean rejectNextSubscribe;
   private volatile WebSocketSession session;
   private volatile long nextSequence;
 
@@ -21,7 +22,14 @@ class FakeCoinbase extends TextWebSocketHandler {
   @Override
   protected void handleTextMessage(WebSocketSession sender, TextMessage message)
       throws IOException {
-    if (message.getPayload().contains("\"level2\"")) {
+    if (!message.getPayload().contains("\"level2\"")) {
+      return;
+    }
+    if (rejectNextSubscribe) {
+      rejectNextSubscribe = false;
+      sender.sendMessage(
+          new TextMessage("{\"type\":\"error\",\"message\":\"too many L2 streams\"}"));
+    } else {
       send("snapshot", bidPrice);
     }
   }

@@ -46,8 +46,7 @@ public class CoinbaseFeed extends ExchangeFeed {
   protected void handle(WebSocketConnection connection, String text) throws IOException {
     CoinbaseMessage message = json.readValue(text, CoinbaseMessage.class);
     if (message.isError()) {
-      log.warn("Coinbase rejected a request: {}", message.message());
-      return;
+      throw new IOException("request rejected: " + message.message());
     }
     checkSequence(message.sequenceNum());
     books.handle(message);
