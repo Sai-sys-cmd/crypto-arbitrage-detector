@@ -2,6 +2,7 @@ package io.github.saisyscmd.arbitrage.coinbase;
 
 import io.github.saisyscmd.arbitrage.coinbase.CoinbaseMessage.Event;
 import io.github.saisyscmd.arbitrage.feed.ExchangeFeed;
+import io.github.saisyscmd.arbitrage.feed.FeedListener;
 import io.github.saisyscmd.arbitrage.feed.FeedProperties;
 import io.github.saisyscmd.arbitrage.feed.WebSocketConnection;
 import java.io.IOException;
@@ -22,12 +23,16 @@ public class CoinbaseFeed extends ExchangeFeed {
   private long lastSequence = NONE;
 
   @Autowired
-  public CoinbaseFeed(FeedProperties properties, JsonMapper json) {
-    this(properties, json, new CoinbaseBooks(properties.symbols()));
+  public CoinbaseFeed(FeedProperties properties, JsonMapper json, List<FeedListener> listeners) {
+    this(properties, json, listeners, new CoinbaseBooks(properties.symbols()));
   }
 
-  private CoinbaseFeed(FeedProperties properties, JsonMapper json, CoinbaseBooks books) {
-    super("coinbase", properties.coinbase().url(), books, properties);
+  private CoinbaseFeed(
+      FeedProperties properties,
+      JsonMapper json,
+      List<FeedListener> listeners,
+      CoinbaseBooks books) {
+    super("coinbase", properties.coinbase().url(), books, properties, listeners);
     this.books = books;
     this.productIds =
         properties.symbols().stream().map(symbol -> symbol.replace('/', '-')).toList();

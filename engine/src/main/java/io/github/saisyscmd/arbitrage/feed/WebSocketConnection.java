@@ -5,6 +5,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.WebSocket;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ExecutionException;
@@ -15,9 +16,9 @@ import java.util.concurrent.TimeUnit;
 public final class WebSocketConnection implements AutoCloseable {
 
   private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(10);
-  private static final String CLOSED = "";
+  private static final ReceivedMessage CLOSED = new ReceivedMessage(Instant.EPOCH, "");
 
-  private final BlockingQueue<String> messages = new LinkedBlockingQueue<>();
+  private final BlockingQueue<ReceivedMessage> messages = new LinkedBlockingQueue<>();
   private final WebSocket socket;
 
   public WebSocketConnection(HttpClient client, URI url) throws IOException, InterruptedException {
@@ -42,12 +43,12 @@ public final class WebSocketConnection implements AutoCloseable {
   }
 
   /** Waits for the next message and fails if the connection closes or stays silent too long. */
-  public String next(Duration silenceTimeout) throws IOException, InterruptedException {
-    String message = messages.poll(silenceTimeout.toMillis(), TimeUnit.MILLISECONDS);
+  public ReceivedMessage next(Duration silenceTimeout) throws IOException, InterruptedException {
+    ReceivedMessage message = messages.poll(silenceTimeout.toMillis(), TimeUnit.MILLISECONDS);
     if (message == null) {
       throw new IOException("no message for " + silenceTimeout.toMillis() + " ms");
     }
-    if (message.equals(CLOSED)) {
+    if (message == CLOSED) {
       throw new IOException("connection closed");
     }
     return message;
@@ -60,10 +61,10 @@ public final class WebSocketConnection implements AutoCloseable {
 
   private static final class QueueingListener implements WebSocket.Listener {
 
-    private final BlockingQueue<String> messages;
+    private final BlockingQueue<ReceivedMessage> messages;
     private final StringBuilder partialMessage = new StringBuilder();
 
-    QueueingListener(BlockingQueue<String> messages) {
+    QueueingListener(BlockingQueue<ReceivedMessage> messages) {
       this.messages = messages;
     }
 
@@ -71,7 +72,7 @@ public final class WebSocketConnection implements AutoCloseable {
     public CompletionStage<?> onText(WebSocket socket, CharSequence data, boolean last) {
       partialMessage.append(data);
       if (last) {
-        messages.add(partialMessage.toString());
+        messages.add(new ReceivedMessage(Instant.now(), partialMessage.toString()));
         partialMessage.setLength(0);
       }
       socket.request(1);

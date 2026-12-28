@@ -45,7 +45,8 @@ class CoinbaseFeedTest {
                 Duration.ofMillis(50),
                 null,
                 new FeedProperties.Coinbase(url)),
-            new JsonMapper());
+            new JsonMapper(),
+            List.of());
     feed.start();
     awaitBestBid("100");
   }

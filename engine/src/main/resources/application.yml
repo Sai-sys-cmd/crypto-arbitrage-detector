@@ -45,3 +45,8 @@ feeds:
     depth: 25
   coinbase:
     url: wss://advanced-trade-ws.coinbase.com
+
+# Off by default. scripts/record.sh turns it on.
+recorder:
+  enabled: false
+  directory: ../data/raw

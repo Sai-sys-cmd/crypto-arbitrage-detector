@@ -4,6 +4,8 @@ import io.github.saisyscmd.arbitrage.book.OrderBook;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
+import java.time.Instant;
+import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.SmartLifecycle;
@@ -17,14 +19,21 @@ public abstract class ExchangeFeed implements SmartLifecycle {
   private final URI url;
   private final ExchangeBooks books;
   private final FeedProperties properties;
+  private final List<FeedListener> listeners;
   private final HttpClient httpClient = HttpClient.newHttpClient();
   private volatile Thread thread;
 
-  protected ExchangeFeed(String exchange, URI url, ExchangeBooks books, FeedProperties properties) {
+  protected ExchangeFeed(
+      String exchange,
+      URI url,
+      ExchangeBooks books,
+      FeedProperties properties,
+      List<FeedListener> listeners) {
     this.exchange = exchange;
     this.url = url;
     this.books = books;
     this.properties = properties;
+    this.listeners = listeners;
   }
 
   protected abstract void subscribe(WebSocketConnection connection)
@@ -33,6 +42,18 @@ public abstract class ExchangeFeed implements SmartLifecycle {
   /** Handles one message. Throwing an IOException drops the connection and starts again. */
   protected abstract void handle(WebSocketConnection connection, String text)
       throws IOException, InterruptedException;
+
+  public String exchange() {
+    return exchange;
+  }
+
+  public int bookCount() {
+    return books.count();
+  }
+
+  public int loadedBookCount() {
+    return books.loadedCount();
+  }
 
   public OrderBook book(String symbol) {
     return books.get(symbol);
@@ -78,6 +99,7 @@ public abstract class ExchangeFeed implements SmartLifecycle {
       while (true) {
         streamUntilDisconnected();
         books.clearAll();
+        listeners.forEach(listener -> listener.disconnected(exchange, Instant.now()));
         Thread.sleep(properties.reconnectDelay());
       }
     } catch (InterruptedException e) {
@@ -87,9 +109,12 @@ public abstract class ExchangeFeed implements SmartLifecycle {
 
   private void streamUntilDisconnected() throws InterruptedException {
     try (WebSocketConnection connection = new WebSocketConnection(httpClient, url)) {
+      listeners.forEach(listener -> listener.connected(exchange, Instant.now()));
       subscribe(connection);
       while (true) {
-        handle(connection, connection.next(properties.silenceTimeout()));
+        ReceivedMessage message = connection.next(properties.silenceTimeout());
+        listeners.forEach(listener -> listener.received(exchange, message));
+        handle(connection, message.text());
       }
     } catch (IOException e) {
       log.warn("Lost {} connection: {}", exchange, e.getMessage());

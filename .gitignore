@@ -4,6 +4,7 @@ CLAUDE.md
 
 .gradle/
 build/
+data/
 
 bin/
 .classpath

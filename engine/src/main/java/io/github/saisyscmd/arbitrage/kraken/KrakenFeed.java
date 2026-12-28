@@ -1,6 +1,7 @@
 package io.github.saisyscmd.arbitrage.kraken;
 
 import io.github.saisyscmd.arbitrage.feed.ExchangeFeed;
+import io.github.saisyscmd.arbitrage.feed.FeedListener;
 import io.github.saisyscmd.arbitrage.feed.FeedProperties;
 import io.github.saisyscmd.arbitrage.feed.WebSocketConnection;
 import java.io.IOException;
@@ -19,12 +20,17 @@ public class KrakenFeed extends ExchangeFeed {
   private final JsonMapper json;
 
   @Autowired
-  public KrakenFeed(FeedProperties properties, JsonMapper json) {
-    this(properties, json, new KrakenBooks(properties.symbols(), properties.kraken().depth()));
+  public KrakenFeed(FeedProperties properties, JsonMapper json, List<FeedListener> listeners) {
+    this(
+        properties,
+        json,
+        listeners,
+        new KrakenBooks(properties.symbols(), properties.kraken().depth()));
   }
 
-  private KrakenFeed(FeedProperties properties, JsonMapper json, KrakenBooks books) {
-    super("kraken", properties.kraken().url(), books, properties);
+  private KrakenFeed(
+      FeedProperties properties, JsonMapper json, List<FeedListener> listeners, KrakenBooks books) {
+    super("kraken", properties.kraken().url(), books, properties, listeners);
     this.books = books;
     this.symbols = properties.symbols();
     this.depth = properties.kraken().depth();

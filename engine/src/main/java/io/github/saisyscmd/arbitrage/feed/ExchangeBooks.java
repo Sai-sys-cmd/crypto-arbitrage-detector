@@ -23,6 +23,14 @@ public abstract class ExchangeBooks {
     return books.get(symbol);
   }
 
+  final int count() {
+    return books.size();
+  }
+
+  final int loadedCount() {
+    return (int) books.values().stream().filter(OrderBook::isLoaded).count();
+  }
+
   final void clearAll() {
     books.values().forEach(OrderBook::clear);
   }
