@@ -13,18 +13,31 @@ import java.util.TreeMap;
  */
 public class OrderBook {
 
+  public static final int UNLIMITED_DEPTH = Integer.MAX_VALUE;
+
   private final TreeMap<BigDecimal, BigDecimal> bids = new TreeMap<>(Comparator.reverseOrder());
   private final TreeMap<BigDecimal, BigDecimal> asks = new TreeMap<>();
   private final int maxDepth;
+  private boolean loaded;
 
   public OrderBook(int maxDepth) {
     this.maxDepth = maxDepth;
   }
 
   public synchronized void load(List<PriceLevel> newBids, List<PriceLevel> newAsks) {
+    clear();
+    apply(newBids, newAsks);
+    loaded = true;
+  }
+
+  public synchronized void clear() {
     bids.clear();
     asks.clear();
-    apply(newBids, newAsks);
+    loaded = false;
+  }
+
+  public synchronized boolean isLoaded() {
+    return loaded;
   }
 
   public synchronized void apply(List<PriceLevel> bidChanges, List<PriceLevel> askChanges) {

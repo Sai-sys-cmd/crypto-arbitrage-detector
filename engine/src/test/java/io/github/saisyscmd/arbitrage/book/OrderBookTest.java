@@ -63,6 +63,18 @@ class OrderBookTest {
   }
 
   @Test
+  void isLoadedOnlyBetweenLoadAndClear() {
+    assertThat(book.isLoaded()).isFalse();
+
+    book.load(List.of(level("100.00", "3")), List.of());
+    assertThat(book.isLoaded()).isTrue();
+
+    book.clear();
+    assertThat(book.isLoaded()).isFalse();
+    assertThat(book.bestBid()).isEmpty();
+  }
+
+  @Test
   void keepsOnlyTheBestPricesUpToMaxDepth() {
     OrderBook shallowBook = new OrderBook(2);
 

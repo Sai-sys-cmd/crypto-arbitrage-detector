@@ -3,6 +3,7 @@ package io.github.saisyscmd.arbitrage.kraken;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
+import io.github.saisyscmd.arbitrage.feed.FeedProperties;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.net.URI;
@@ -77,10 +78,15 @@ class KrakenFeedTest {
     awaitBestBid("400.0");
   }
 
-  private KrakenProperties properties(Duration silenceTimeout) {
+  private FeedProperties properties(Duration silenceTimeout) {
     URI url = URI.create("ws://localhost:" + port + "/kraken");
-    return new KrakenProperties(
-        true, url, List.of("BTC/USD"), 10, silenceTimeout, Duration.ofMillis(50));
+    return new FeedProperties(
+        true,
+        List.of("BTC/USD"),
+        silenceTimeout,
+        Duration.ofMillis(50),
+        new FeedProperties.Kraken(url, 10),
+        null);
   }
 
   private void awaitBestBid(String price) {
