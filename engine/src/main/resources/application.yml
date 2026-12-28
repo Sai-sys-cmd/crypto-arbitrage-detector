@@ -46,6 +46,23 @@ feeds:
   coinbase:
     url: wss://advanced-trade-ws.coinbase.com
 
+# Taker fees for a new account with no trading history, checked on Dec 28, 2026.
+pricing:
+  fees:
+    # https://www.kraken.com/ca/pro/fees
+    kraken:
+      taker: 0.0080
+      pair-overrides:
+        "[USDT/USD]": 0.0020
+        "[USDT/EUR]": 0.0020
+        "[USDT/GBP]": 0.0020
+        "[USDC/EUR]": 0.0020
+        "[USDC/GBP]": 0.0020
+    # US rate from third-party guides, because Coinbase only shows its fee table to people. They
+    # disagree on whether stablecoin pairs are cheaper, so those pay the full fee here too.
+    coinbase:
+      taker: 0.0090
+
 # Off by default. scripts/record.sh turns it on.
 recorder:
   enabled: false
