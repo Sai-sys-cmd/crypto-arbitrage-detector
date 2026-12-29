@@ -5,7 +5,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 @ConfigurationProperties("pricing")
-public record PricingProperties(Map<String, Fees> fees) {
+public record PricingProperties(double tradeSizeUsd, Map<String, Fees> fees) {
 
   public record Fees(double taker, @DefaultValue Map<String, Double> pairOverrides) {}
 

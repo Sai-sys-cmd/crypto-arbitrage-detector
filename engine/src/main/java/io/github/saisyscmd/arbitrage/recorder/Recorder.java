@@ -10,7 +10,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.stereotype.Component;
 
-/** Saves every message exactly as it arrived, so the same data can be replayed later. */
 @Component
 @ConditionalOnBooleanProperty("recorder.enabled")
 public class Recorder implements FeedListener, AutoCloseable {
@@ -51,9 +50,11 @@ public class Recorder implements FeedListener, AutoCloseable {
   }
 
   private void write(String exchange, Instant at, String content) {
+
     RecordingWriter writer =
         writers.computeIfAbsent(
             exchange, name -> new RecordingWriter(properties.directory().resolve(name)));
+
     try {
       writer.write(
           at, "{\"exchange\":\"" + exchange + "\",\"received_at\":\"" + at + "\"," + content + "}");

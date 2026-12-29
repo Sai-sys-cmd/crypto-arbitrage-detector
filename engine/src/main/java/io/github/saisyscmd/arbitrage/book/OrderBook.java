@@ -6,11 +6,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.TreeMap;
 
-/**
- * One trading pair's order book. The feed thread writes while other threads read, so a message is
- * applied under a single lock. Otherwise a reader could see new bids next to old asks, which looks
- * like a profit that never existed.
- */
+// everything is synchronized so nobody reads the book halfway through an update
 public class OrderBook {
 
   public static final int UNLIMITED_DEPTH = Integer.MAX_VALUE;
@@ -58,9 +54,11 @@ public class OrderBook {
   }
 
   private void applyToSide(TreeMap<BigDecimal, BigDecimal> side, List<PriceLevel> changes) {
+
     for (PriceLevel change : changes) {
       setLevel(side, change);
     }
+
     trim(side);
   }
 

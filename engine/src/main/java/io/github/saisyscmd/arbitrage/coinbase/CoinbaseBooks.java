@@ -7,7 +7,7 @@ import java.util.List;
 
 final class CoinbaseBooks extends ExchangeBooks {
 
-  // Coinbase sends every level once and never repeats the deep ones, so none can be dropped.
+  // coinbase never resends the deep levels so we can't trim them
   CoinbaseBooks(List<String> symbols) {
     super(symbols, OrderBook.UNLIMITED_DEPTH);
   }
@@ -19,7 +19,9 @@ final class CoinbaseBooks extends ExchangeBooks {
   }
 
   private void apply(Event event) {
+
     OrderBook book = get(event.symbol());
+
     if (event.isSnapshot()) {
       book.load(event.bidLevels(), event.askLevels());
     } else if (book.isLoaded()) {

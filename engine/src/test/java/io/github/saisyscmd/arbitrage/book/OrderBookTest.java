@@ -13,6 +13,7 @@ class OrderBookTest {
 
   @Test
   void bestBidIsTheHighestBuyPrice() {
+
     book.apply(List.of(level("99.50", "1"), level("100.00", "3")), List.of());
 
     assertThat(book.bestBid()).contains(new BigDecimal("100.00"));
@@ -20,6 +21,7 @@ class OrderBookTest {
 
   @Test
   void bestAskIsTheLowestSellPrice() {
+
     book.apply(List.of(), List.of(level("101.00", "5"), level("100.50", "2")));
 
     assertThat(book.bestAsk()).contains(new BigDecimal("100.50"));
@@ -27,6 +29,7 @@ class OrderBookTest {
 
   @Test
   void zeroQuantityRemovesTheLevel() {
+
     book.load(
         List.of(level("100.00", "3"), level("99.50", "1")),
         List.of(level("100.50", "2"), level("101.00", "5")));
@@ -39,6 +42,7 @@ class OrderBookTest {
 
   @Test
   void updateReplacesTheQuantityAtAPrice() {
+
     book.load(List.of(level("100.00", "3")), List.of());
 
     book.apply(List.of(level("100.00", "7")), List.of());
@@ -54,6 +58,7 @@ class OrderBookTest {
 
   @Test
   void loadThrowsAwayTheOldBook() {
+
     book.load(List.of(level("100.00", "3")), List.of(level("100.50", "2")));
 
     book.load(List.of(level("90.00", "1")), List.of(level("91.00", "1")));
@@ -64,6 +69,7 @@ class OrderBookTest {
 
   @Test
   void isLoadedOnlyBetweenLoadAndClear() {
+
     assertThat(book.isLoaded()).isFalse();
 
     book.load(List.of(level("100.00", "3")), List.of());
@@ -76,6 +82,7 @@ class OrderBookTest {
 
   @Test
   void keepsOnlyTheBestPricesUpToMaxDepth() {
+
     OrderBook shallowBook = new OrderBook(2);
 
     shallowBook.load(
@@ -91,6 +98,7 @@ class OrderBookTest {
 
   @Test
   void readersNeverSeeAHalfAppliedMessage() {
+
     book.load(List.of(level("100.00", "1")), List.of(level("100.50", "1")));
     CompletableFuture<Void> writer = CompletableFuture.runAsync(this::movePriceUpAndDown);
 
@@ -98,6 +106,7 @@ class OrderBookTest {
       BookSnapshot seen = book.snapshot(1);
       assertThat(seen.bids().getFirst().price()).isLessThan(seen.asks().getFirst().price());
     }
+
     writer.join();
   }
 
@@ -106,6 +115,7 @@ class OrderBookTest {
       book.apply(
           List.of(level("101.00", "1"), level("100.00", "0")),
           List.of(level("101.50", "1"), level("100.50", "0")));
+
       book.apply(
           List.of(level("100.00", "1"), level("101.00", "0")),
           List.of(level("100.50", "1"), level("101.50", "0")));

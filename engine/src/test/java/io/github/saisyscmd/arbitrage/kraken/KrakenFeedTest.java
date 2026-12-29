@@ -52,6 +52,7 @@ class KrakenFeedTest {
 
   @Test
   void reconnectsAndReloadsAfterADroppedConnection() throws IOException {
+
     kraken.bidPrice = "200.0";
     kraken.dropConnection();
 
@@ -60,11 +61,14 @@ class KrakenFeedTest {
 
   @Test
   void tellsListenersAboutConnectionsAndMessages() throws IOException {
+
     feed.stop();
     List<String> events = new CopyOnWriteArrayList<>();
+
     feed =
         new KrakenFeed(
             properties(Duration.ofSeconds(5)), new JsonMapper(), List.of(listenerInto(events)));
+
     feed.start();
     awaitBestBid("100.0");
 
@@ -79,6 +83,7 @@ class KrakenFeedTest {
 
   @Test
   void resubscribesAfterAWrongChecksum() throws IOException {
+
     kraken.requests.clear();
     kraken.bidPrice = "300.0";
     kraken.sendUpdateWithWrongChecksum();
@@ -91,6 +96,7 @@ class KrakenFeedTest {
 
   @Test
   void reconnectsWhenKrakenGoesSilent() {
+
     feed.stop();
     feed = new KrakenFeed(properties(Duration.ofMillis(200)), new JsonMapper(), List.of());
     feed.start();
@@ -121,7 +127,9 @@ class KrakenFeedTest {
   }
 
   private FeedProperties properties(Duration silenceTimeout) {
+
     URI url = URI.create("ws://localhost:" + port + "/kraken");
+
     return new FeedProperties(
         true,
         List.of("BTC/USD"),

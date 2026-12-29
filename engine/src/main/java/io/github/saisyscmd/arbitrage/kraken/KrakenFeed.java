@@ -46,13 +46,18 @@ public class KrakenFeed extends ExchangeFeed {
   @Override
   protected void handle(WebSocketConnection connection, String text)
       throws IOException, InterruptedException {
+
     KrakenMessage message = json.readValue(text, KrakenMessage.class);
+
     if (message.error() != null) {
       log.warn("Kraken rejected a request: {}", message.error());
     }
+
     List<String> outOfSync = books.handle(message);
+
     if (!outOfSync.isEmpty()) {
       log.warn("Checksum mismatch, reloading {}", outOfSync);
+
       request(connection, "unsubscribe", outOfSync);
       request(connection, "subscribe", outOfSync);
     } else if (message.isBook() && message.isSnapshot()) {

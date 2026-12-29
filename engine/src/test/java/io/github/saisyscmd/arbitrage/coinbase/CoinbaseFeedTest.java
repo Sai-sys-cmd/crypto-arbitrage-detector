@@ -34,8 +34,10 @@ class CoinbaseFeedTest {
 
   @BeforeEach
   void connectToFakeCoinbase() {
+
     coinbase.bidPrice = "100";
     URI url = URI.create("ws://localhost:" + port + "/coinbase");
+
     feed =
         new CoinbaseFeed(
             new FeedProperties(
@@ -47,6 +49,7 @@ class CoinbaseFeedTest {
                 new FeedProperties.Coinbase(url)),
             new JsonMapper(),
             List.of());
+
     feed.start();
     awaitBestBid("100");
   }
@@ -58,6 +61,7 @@ class CoinbaseFeedTest {
 
   @Test
   void appliesUpdatesThatArriveInOrder() throws IOException {
+
     coinbase.sendUpdate("101");
     coinbase.sendUpdate("102");
 
@@ -66,6 +70,7 @@ class CoinbaseFeedTest {
 
   @Test
   void startsOverAfterALostMessage() throws IOException {
+
     coinbase.bidPrice = "50";
     coinbase.loseAMessage();
     coinbase.sendUpdate("103");
@@ -75,6 +80,7 @@ class CoinbaseFeedTest {
 
   @Test
   void triesAgainAfterARejectedSubscribe() throws IOException {
+
     coinbase.bidPrice = "60";
     coinbase.rejectNextSubscribe = true;
     coinbase.loseAMessage();

@@ -11,7 +11,6 @@ import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 
-/** Answers every subscribe request with a one-level book at the current price. */
 class FakeKraken extends TextWebSocketHandler {
 
   final List<String> requests = new CopyOnWriteArrayList<>();
@@ -26,7 +25,9 @@ class FakeKraken extends TextWebSocketHandler {
   @Override
   protected void handleTextMessage(WebSocketSession sender, TextMessage message)
       throws IOException {
+
     requests.add(message.getPayload());
+
     if (message.getPayload().contains("\"subscribe\"")) {
       send("snapshot", checksumOf(bidPrice));
     }
@@ -51,8 +52,10 @@ class FakeKraken extends TextWebSocketHandler {
   }
 
   private static long checksumOf(String bidPrice) {
+
     OrderBook book = new OrderBook(10);
     book.load(List.of(new PriceLevel(new BigDecimal(bidPrice), new BigDecimal("1.0"))), List.of());
+
     return KrakenChecksum.of(book);
   }
 }

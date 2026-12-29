@@ -30,6 +30,7 @@ class RecorderTest {
 
   @Test
   void writesOneLinePerEventWithTheRawMessageUntouched() throws IOException {
+
     recorder.connected("kraken", Instant.parse("2026-12-28T01:00:00Z"));
     recorder.received("kraken", message("2026-12-28T01:00:01.250Z", "{\"qty\":0.10000000}"));
     recorder.disconnected("kraken", Instant.parse("2026-12-28T01:00:02Z"));
@@ -44,6 +45,7 @@ class RecorderTest {
 
   @Test
   void startsANewFileEveryHour() throws IOException {
+
     recorder.received("kraken", message("2026-12-28T01:59:59Z", "1"));
     recorder.received("kraken", message("2026-12-28T02:00:01Z", "2"));
     recorder.received("kraken", message("2026-12-28T02:30:00Z", "3"));
@@ -51,11 +53,13 @@ class RecorderTest {
 
     assertThat(fileNames("kraken"))
         .containsExactly("2026-12-28T015959Z.ndjson.gz", "2026-12-28T020001Z.ndjson.gz");
+
     assertThat(readLines(directory.resolve("kraken/2026-12-28T020001Z.ndjson.gz"))).hasSize(2);
   }
 
   @Test
   void keepsExchangesInSeparateFolders() throws IOException {
+
     recorder.received("kraken", message("2026-12-28T01:00:00Z", "1"));
     recorder.received("coinbase", message("2026-12-28T01:00:00Z", "2"));
     recorder.close();
@@ -66,6 +70,7 @@ class RecorderTest {
 
   @Test
   void keepsFlushedLinesWhenTheRecorderNeverCloses() throws IOException {
+
     recorder.received("kraken", message("2026-12-28T01:00:00Z", "1"));
     recorder.received("kraken", message("2026-12-28T01:00:11Z", "2"));
     recorder.received("kraken", message("2026-12-28T01:00:12Z", "3"));
@@ -84,16 +89,20 @@ class RecorderTest {
   }
 
   private static List<String> readLines(Path path) throws IOException {
+
     ByteArrayOutputStream content = new ByteArrayOutputStream();
+
     try (InputStream in = new GZIPInputStream(Files.newInputStream(path))) {
       byte[] buffer = new byte[1024];
       int length;
+
       while ((length = in.read(buffer)) != -1) {
         content.write(buffer, 0, length);
       }
     } catch (EOFException e) {
-      // An unclosed gzip file has no ending, but everything flushed before that is readable.
+      // the file was never closed, so it just ends early
     }
+
     return content.toString(StandardCharsets.UTF_8).lines().toList();
   }
 }

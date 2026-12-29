@@ -42,19 +42,25 @@ public class CoinbaseFeed extends ExchangeFeed {
   @Override
   protected void subscribe(WebSocketConnection connection)
       throws IOException, InterruptedException {
+
     lastSequence = NONE;
+
     send(connection, Map.of("type", "subscribe", "channel", "heartbeats"));
     send(connection, Map.of("type", "subscribe", "channel", "level2", "product_ids", productIds));
   }
 
   @Override
   protected void handle(WebSocketConnection connection, String text) throws IOException {
+
     CoinbaseMessage message = json.readValue(text, CoinbaseMessage.class);
+
     if (message.isError()) {
       throw new IOException("request rejected: " + message.message());
     }
+
     checkSequence(message.sequenceNum());
     books.handle(message);
+
     if (message.isBook()) {
       message.events().stream()
           .filter(Event::isSnapshot)
@@ -62,12 +68,13 @@ public class CoinbaseFeed extends ExchangeFeed {
     }
   }
 
-  // Coinbase has no checksum. Its messages are numbered instead, so a jump means one was lost and
-  // the books can't be trusted.
+  // coinbase has no checksum, but a skipped number means we missed a message
   private void checkSequence(long sequence) throws IOException {
+
     if (lastSequence != NONE && sequence != lastSequence + 1) {
       throw new IOException("expected message " + (lastSequence + 1) + " but got " + sequence);
     }
+
     lastSequence = sequence;
   }
 

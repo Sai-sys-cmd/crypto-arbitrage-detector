@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 
 class KrakenChecksumTest {
 
-  // Book and expected checksum from https://docs.kraken.com/api/docs/guides/spot-ws-book-v2
+  // example from https://docs.kraken.com/api/docs/guides/spot-ws-book-v2
   private static final long DOCUMENTED_CHECKSUM = 3310070434L;
 
   private final OrderBook book = new OrderBook(25);
@@ -50,6 +50,7 @@ class KrakenChecksumTest {
 
   @Test
   void changesWhenOneQuantityIsWrong() {
+
     book.apply(List.of(level("45283.5", "0.10000001")), List.of());
 
     assertThat(KrakenChecksum.of(book)).isNotEqualTo(DOCUMENTED_CHECKSUM);
@@ -57,6 +58,7 @@ class KrakenChecksumTest {
 
   @Test
   void ignoresLevelsBelowTheTopTen() {
+
     book.apply(List.of(level("45000.0", "1.00000000")), List.of(level("46000.0", "1.00000000")));
 
     assertThat(KrakenChecksum.of(book)).isEqualTo(DOCUMENTED_CHECKSUM);

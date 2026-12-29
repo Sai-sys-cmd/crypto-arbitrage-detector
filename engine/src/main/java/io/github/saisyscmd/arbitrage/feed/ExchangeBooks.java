@@ -6,7 +6,6 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-/** One exchange's order books, looked up by symbols like BTC/USD whatever the exchange uses. */
 public abstract class ExchangeBooks {
 
   private final Map<String, OrderBook> books;

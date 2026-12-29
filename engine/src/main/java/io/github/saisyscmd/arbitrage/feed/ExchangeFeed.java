@@ -10,7 +10,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.SmartLifecycle;
 
-/** Streams one exchange's messages into its order books, reconnecting whenever that fails. */
 public abstract class ExchangeFeed implements SmartLifecycle {
 
   protected final Logger log = LoggerFactory.getLogger(getClass());
@@ -39,7 +38,7 @@ public abstract class ExchangeFeed implements SmartLifecycle {
   protected abstract void subscribe(WebSocketConnection connection)
       throws IOException, InterruptedException;
 
-  /** Handles one message. Throwing an IOException drops the connection and starts again. */
+  // throw an IOException to force a reconnect
   protected abstract void handle(WebSocketConnection connection, String text)
       throws IOException, InterruptedException;
 
@@ -66,7 +65,9 @@ public abstract class ExchangeFeed implements SmartLifecycle {
 
   @Override
   public void stop() {
+
     thread.interrupt();
+
     try {
       thread.join();
     } catch (InterruptedException e) {
@@ -85,7 +86,9 @@ public abstract class ExchangeFeed implements SmartLifecycle {
   }
 
   protected void logLoaded(String symbol) {
+
     OrderBook book = books.get(symbol);
+
     log.info(
         "Loaded {} from {}: best bid {}, best ask {}",
         symbol,
@@ -111,6 +114,7 @@ public abstract class ExchangeFeed implements SmartLifecycle {
     try (WebSocketConnection connection = new WebSocketConnection(httpClient, url)) {
       listeners.forEach(listener -> listener.connected(exchange, Instant.now()));
       subscribe(connection);
+
       while (true) {
         ReceivedMessage message = connection.next(properties.silenceTimeout());
         listeners.forEach(listener -> listener.received(exchange, message));

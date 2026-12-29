@@ -4,7 +4,7 @@ spring:
 
 feeds:
   enabled: true
-  # The 30 pairs that traded most on both exchanges on Dec 27, 2026, from scripts/choose_pairs.py.
+  # top 30 by volume on both exchanges, from scripts/choose_pairs.py (dec 27)
   symbols:
     - BTC/USD
     - ETH/USD
@@ -36,18 +36,24 @@ feeds:
     - BTC/USDT
     - ENA/USD
     - ALGO/USD
-  # Both exchanges send a heartbeat about once a second, so a long silence means a dead connection.
+
+  # both send a heartbeat every second or so
   silence-timeout: 10s
-  # Kraken asks clients to wait at least 5 seconds between attempts during an outage.
+
+  # kraken wants at least 5s between retries
   reconnect-delay: 5s
+
   kraken:
     url: wss://ws.kraken.com/v2
     depth: 25
+
   coinbase:
     url: wss://advanced-trade-ws.coinbase.com
 
-# Taker fees for a new account with no trading history, checked on Dec 28, 2026.
 pricing:
+  trade-size-usd: 1000
+
+  # taker fees for a new account, checked dec 28 2026
   fees:
     # https://www.kraken.com/ca/pro/fees
     kraken:
@@ -58,12 +64,12 @@ pricing:
         "[USDT/GBP]": 0.0020
         "[USDC/EUR]": 0.0020
         "[USDC/GBP]": 0.0020
-    # US rate from third-party guides, because Coinbase only shows its fee table to people. They
-    # disagree on whether stablecoin pairs are cheaper, so those pay the full fee here too.
+
+    # US rate from third party guides, couldn't confirm the stablecoin fee so everything pays this
     coinbase:
       taker: 0.0090
 
-# Off by default. scripts/record.sh turns it on.
+# scripts/record.sh turns this on
 recorder:
   enabled: false
   directory: ../data/raw

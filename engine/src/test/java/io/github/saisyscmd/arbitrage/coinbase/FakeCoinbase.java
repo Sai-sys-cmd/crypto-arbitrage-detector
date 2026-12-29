@@ -5,7 +5,6 @@ import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 
-/** Numbers its messages from 0 on each connection and sends a one-level book when asked. */
 class FakeCoinbase extends TextWebSocketHandler {
 
   volatile String bidPrice;
@@ -22,11 +21,14 @@ class FakeCoinbase extends TextWebSocketHandler {
   @Override
   protected void handleTextMessage(WebSocketSession sender, TextMessage message)
       throws IOException {
+
     if (!message.getPayload().contains("\"level2\"")) {
       return;
     }
+
     if (rejectNextSubscribe) {
       rejectNextSubscribe = false;
+
       sender.sendMessage(
           new TextMessage("{\"type\":\"error\",\"message\":\"too many L2 streams\"}"));
     } else {

@@ -8,7 +8,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProp
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-/** Logs once a minute, because an exchange can ignore a request without sending any error. */
 @Component
 @ConditionalOnBooleanProperty("recorder.enabled")
 class RecorderStatus {

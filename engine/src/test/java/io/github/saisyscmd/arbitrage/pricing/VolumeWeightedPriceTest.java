@@ -30,6 +30,7 @@ class VolumeWeightedPriceTest {
 
   @Test
   void largerPurchaseAveragesTheLevelsItUses() {
+
     double costOfTwo = 101 + 102;
 
     assertThat(VolumeWeightedPrice.toBuy(ASKS, costOfTwo).getAsDouble())

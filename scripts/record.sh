@@ -1,6 +1,5 @@
 #!/bin/bash
-# Records live market data in the background until it is told to stop.
-# Usage: scripts/record.sh start | status | stop
+# usage: scripts/record.sh start | status | stop
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -17,10 +16,12 @@ start() {
     echo "Already recording."
     return
   fi
+
   echo "Building..."
   (cd engine && ./gradlew --quiet bootJar)
+
+  # run a copy so rebuilding doesn't break the recording
   mkdir -p "$data_dir"
-  # Run a copy, so rebuilding the project can't break a recording in progress.
   cp engine/build/libs/engine-0.1.0.jar "$data_dir/recorder.jar"
 
   nohup java -Xmx1g -jar "$data_dir/recorder.jar" \
@@ -29,7 +30,8 @@ start() {
     --spring.main.web-application-type=none \
     >>"$log_file" 2>&1 </dev/null &
   echo $! >"$pid_file"
-  # Keeps the Mac awake until the recorder exits. The screen can still turn off.
+
+  # keeps the mac awake
   nohup caffeinate -is -w "$(cat "$pid_file")" >/dev/null 2>&1 </dev/null &
 
   sleep 15
@@ -41,6 +43,7 @@ status() {
     echo "Not recording."
     return
   fi
+
   echo "Recording."
   grep "RecorderStatus" "$log_file" | tail -2 | sed 's/ INFO .* : / /' || true
   echo "Saved so far: $(du -sh "$data_dir/raw" | cut -f1)"
@@ -51,12 +54,15 @@ stop() {
     echo "Not recording."
     return
   fi
+
   local pid
   pid="$(cat "$pid_file")"
   kill "$pid"
+
   while ps -p "$pid" >/dev/null; do
     sleep 0.2
   done
+
   rm "$pid_file"
   echo "Stopped. Saved: $(du -sh "$data_dir/raw" | cut -f1)"
 }

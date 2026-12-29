@@ -14,7 +14,6 @@ import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.zip.GZIPOutputStream;
 
-/** Appends lines to gzip files in one directory, starting a new file every hour. */
 final class RecordingWriter implements AutoCloseable {
 
   private static final DateTimeFormatter FILE_NAME =
@@ -32,12 +31,15 @@ final class RecordingWriter implements AutoCloseable {
   }
 
   void write(Instant at, String line) throws IOException {
+
     if (file == null || !at.truncatedTo(ChronoUnit.HOURS).equals(fileHour)) {
       startFile(at);
     }
+
     file.write(line);
     file.write('\n');
-    // Without this, a crash or power cut would lose everything still in memory.
+
+    // so a crash only loses the last few seconds
     if (Duration.between(lastFlush, at).compareTo(FLUSH_INTERVAL) >= 0) {
       file.flush();
       lastFlush = at;
@@ -52,10 +54,13 @@ final class RecordingWriter implements AutoCloseable {
   }
 
   private void startFile(Instant at) throws IOException {
+
     close();
     Files.createDirectories(directory);
+
     Path path = directory.resolve(FILE_NAME.format(at));
     boolean flushCompressedData = true;
+
     file =
         new BufferedWriter(
             new OutputStreamWriter(
@@ -64,6 +69,7 @@ final class RecordingWriter implements AutoCloseable {
                     BUFFER_BYTES,
                     flushCompressedData),
                 StandardCharsets.UTF_8));
+
     fileHour = at.truncatedTo(ChronoUnit.HOURS);
     lastFlush = at;
   }

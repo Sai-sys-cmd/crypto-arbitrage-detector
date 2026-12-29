@@ -12,7 +12,6 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
-/** A WebSocket read one message at a time, so a feed can process everything on a single thread. */
 public final class WebSocketConnection implements AutoCloseable {
 
   private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(10);
@@ -42,15 +41,18 @@ public final class WebSocketConnection implements AutoCloseable {
     }
   }
 
-  /** Waits for the next message and fails if the connection closes or stays silent too long. */
   public ReceivedMessage next(Duration silenceTimeout) throws IOException, InterruptedException {
+
     ReceivedMessage message = messages.poll(silenceTimeout.toMillis(), TimeUnit.MILLISECONDS);
+
     if (message == null) {
       throw new IOException("no message for " + silenceTimeout.toMillis() + " ms");
     }
+
     if (message == CLOSED) {
       throw new IOException("connection closed");
     }
+
     return message;
   }
 
@@ -70,12 +72,16 @@ public final class WebSocketConnection implements AutoCloseable {
 
     @Override
     public CompletionStage<?> onText(WebSocket socket, CharSequence data, boolean last) {
+
       partialMessage.append(data);
+
       if (last) {
         messages.add(new ReceivedMessage(Instant.now(), partialMessage.toString()));
         partialMessage.setLength(0);
       }
+
       socket.request(1);
+
       return null;
     }
 

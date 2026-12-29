@@ -34,6 +34,7 @@ class CoinbaseBooksTest {
 
   @Test
   void loadsASnapshotUnderTheSharedSymbol() {
+
     handle(SNAPSHOT);
 
     assertThat(book.bestBid()).contains(new BigDecimal("49226.42"));
@@ -42,6 +43,7 @@ class CoinbaseBooksTest {
 
   @Test
   void appliesUpdatesToTheRightSide() {
+
     handle(SNAPSHOT);
     handle(REMOVE_BEST_PRICES);
 
@@ -51,6 +53,7 @@ class CoinbaseBooksTest {
 
   @Test
   void ignoresUpdatesThatArriveBeforeTheSnapshot() {
+
     handle(SNAPSHOT.replace("\"snapshot\"", "\"update\""));
 
     assertThat(book.bestBid()).isEmpty();
@@ -58,11 +61,13 @@ class CoinbaseBooksTest {
 
   @Test
   void ignoresOtherChannels() {
+
     handle(
         """
         {"channel":"subscriptions","sequence_num":0,
         "events":[{"subscriptions":{"heartbeats":["heartbeats"]}}]}
         """);
+
     handle(
         """
         {"channel":"heartbeats","sequence_num":19,

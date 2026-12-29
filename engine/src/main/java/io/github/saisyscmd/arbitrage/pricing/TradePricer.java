@@ -1,14 +1,10 @@
 package io.github.saisyscmd.arbitrage.pricing;
 
-import io.github.saisyscmd.arbitrage.book.PriceLevel;
-import java.util.List;
+import java.util.Optional;
 import java.util.OptionalDouble;
 import org.springframework.stereotype.Component;
 
-/**
- * Works out what a trade really pays, using the volume-weighted price and the taker fee. The fee is
- * charged in the quote currency: added to the cost of a buy and taken out of a sale.
- */
+// fees are paid in the quote currency (the USD in BTC/USD)
 @Component
 public class TradePricer {
 
@@ -18,19 +14,33 @@ public class TradePricer {
     this.properties = properties;
   }
 
-  /** Quote currency received for each unit of base currency sold. */
-  public OptionalDouble sellRate(
-      String exchange, String symbol, List<PriceLevel> bids, double baseAmount) {
-    double fee = properties.takerFee(exchange, symbol);
-    OptionalDouble price = VolumeWeightedPrice.toSell(bids, baseAmount);
-    return price.isEmpty() ? price : OptionalDouble.of(price.getAsDouble() * (1 - fee));
+  public Optional<TradeRate> sell(Market market, double baseAmount) {
+
+    OptionalDouble price = VolumeWeightedPrice.toSell(market.book().bids(), baseAmount);
+
+    if (price.isEmpty()) {
+      return Optional.empty();
+    }
+
+    double received = price.getAsDouble();
+
+    return Optional.of(new TradeRate(received, received * (1 - takerFee(market))));
   }
 
-  /** Base currency received for each unit of quote currency spent, including the fee. */
-  public OptionalDouble buyRate(
-      String exchange, String symbol, List<PriceLevel> asks, double quoteAmount) {
-    double costWithFee = 1 + properties.takerFee(exchange, symbol);
-    OptionalDouble price = VolumeWeightedPrice.toBuy(asks, quoteAmount / costWithFee);
-    return price.isEmpty() ? price : OptionalDouble.of(1 / (price.getAsDouble() * costWithFee));
+  public Optional<TradeRate> buy(Market market, double quoteAmount) {
+
+    OptionalDouble price = VolumeWeightedPrice.toBuy(market.book().asks(), quoteAmount);
+
+    if (price.isEmpty()) {
+      return Optional.empty();
+    }
+
+    double cost = price.getAsDouble();
+
+    return Optional.of(new TradeRate(1 / cost, 1 / (cost * (1 + takerFee(market)))));
+  }
+
+  private double takerFee(Market market) {
+    return properties.takerFee(market.exchange(), market.symbol());
   }
 }

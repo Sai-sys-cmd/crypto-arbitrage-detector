@@ -11,7 +11,7 @@ class KrakenBooksTest {
 
   private static final String SYMBOL = "BTC/USD";
 
-  // Messages and checksums from https://docs.kraken.com/api/docs/guides/spot-ws-book-v2
+  // example from https://docs.kraken.com/api/docs/guides/spot-ws-book-v2
   private static final String SNAPSHOT =
       """
       {"channel":"book","type":"snapshot","data":[{"symbol":"BTC/USD",
@@ -39,6 +39,7 @@ class KrakenBooksTest {
 
   @Test
   void loadsASnapshotWithAMatchingChecksum() {
+
     assertThat(handle(SNAPSHOT)).isEmpty();
 
     assertThat(books.get(SYMBOL).bestBid()).contains(new BigDecimal("45283.5"));
@@ -47,6 +48,7 @@ class KrakenBooksTest {
 
   @Test
   void emptiesTheBookWhenTheChecksumIsWrong() {
+
     handle(SNAPSHOT);
 
     assertThat(handle(UPDATE_WITH_WRONG_CHECKSUM)).containsExactly(SYMBOL);
@@ -57,6 +59,7 @@ class KrakenBooksTest {
 
   @Test
   void ignoresUpdatesUntilTheNewSnapshotArrives() {
+
     handle(SNAPSHOT);
     handle(UPDATE_WITH_WRONG_CHECKSUM);
 
@@ -69,7 +72,9 @@ class KrakenBooksTest {
 
   @Test
   void ignoresMessagesThatAreNotAboutBooks() {
+
     assertThat(handle("{\"channel\":\"heartbeat\"}")).isEmpty();
+
     assertThat(
             handle(
                 """
