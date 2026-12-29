@@ -21,6 +21,7 @@ public abstract class ExchangeFeed implements SmartLifecycle {
   private final List<FeedListener> listeners;
   private final HttpClient httpClient = HttpClient.newHttpClient();
   private volatile Thread thread;
+  private volatile Instant lastUpdate = Instant.EPOCH;
 
   protected ExchangeFeed(
       String exchange,
@@ -52,6 +53,11 @@ public abstract class ExchangeFeed implements SmartLifecycle {
 
   public int loadedBookCount() {
     return books.loadedCount();
+  }
+
+  // when the newest message already in the books arrived
+  public Instant lastUpdate() {
+    return lastUpdate;
   }
 
   public OrderBook book(String symbol) {
@@ -119,6 +125,7 @@ public abstract class ExchangeFeed implements SmartLifecycle {
         ReceivedMessage message = connection.next(properties.silenceTimeout());
         listeners.forEach(listener -> listener.received(exchange, message));
         handle(connection, message.text());
+        lastUpdate = message.receivedAt();
       }
     } catch (IOException e) {
       log.warn("Lost {} connection: {}", exchange, e.getMessage());

@@ -11,6 +11,11 @@ is_running() {
   [[ -f "$pid_file" ]] && ps -p "$(cat "$pid_file")" -o command= | grep -q recorder.jar
 }
 
+# cuts it off from vs code, quitting that used to stop the recording
+detach() {
+  exec python3.11 -c 'import os, sys; os.setsid(); os.execvp(sys.argv[1], sys.argv[1:])' "$@"
+}
+
 start() {
   if is_running; then
     echo "Already recording."
@@ -24,15 +29,16 @@ start() {
   mkdir -p "$data_dir"
   cp engine/build/libs/engine-0.1.0.jar "$data_dir/recorder.jar"
 
-  nohup java -Xmx1g -jar "$data_dir/recorder.jar" \
+  detach java -Xmx1g -jar "$data_dir/recorder.jar" \
     --recorder.enabled=true \
+    --detector.enabled=false \
     --recorder.directory="$data_dir/raw" \
     --spring.main.web-application-type=none \
     >>"$log_file" 2>&1 </dev/null &
   echo $! >"$pid_file"
 
   # keeps the mac awake
-  nohup caffeinate -is -w "$(cat "$pid_file")" >/dev/null 2>&1 </dev/null &
+  detach caffeinate -is -w "$(cat "$pid_file")" >/dev/null 2>&1 </dev/null &
 
   sleep 15
   status

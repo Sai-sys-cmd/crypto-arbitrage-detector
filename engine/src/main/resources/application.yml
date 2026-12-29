@@ -69,6 +69,13 @@ pricing:
     coinbase:
       taker: 0.0090
 
+detector:
+  enabled: true
+  interval: 50ms
+
+  # a loop has to be gone this long before it counts as a new one
+  forget-after: 5s
+
 # scripts/record.sh turns this on
 recorder:
   enabled: false

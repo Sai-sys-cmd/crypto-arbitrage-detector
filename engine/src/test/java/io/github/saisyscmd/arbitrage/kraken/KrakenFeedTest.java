@@ -51,6 +51,11 @@ class KrakenFeedTest {
   }
 
   @Test
+  void remembersWhenTheLastUpdateArrived() {
+    await().until(() -> feed.lastUpdate().isAfter(Instant.EPOCH));
+  }
+
+  @Test
   void reconnectsAndReloadsAfterADroppedConnection() throws IOException {
 
     kraken.bidPrice = "200.0";
