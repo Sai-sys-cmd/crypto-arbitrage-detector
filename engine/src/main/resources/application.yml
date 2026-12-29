@@ -76,6 +76,10 @@ detector:
   # a loop has to be gone this long before it counts as a new one
   forget-after: 5s
 
+simulator:
+  # how long a real order would take to get there
+  delay: 300ms
+
 # scripts/record.sh turns this on
 recorder:
   enabled: false

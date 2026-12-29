@@ -1,7 +1,6 @@
 package io.github.saisyscmd.arbitrage.detector;
 
-import io.github.saisyscmd.arbitrage.graph.GraphBuilder;
-import io.github.saisyscmd.arbitrage.pricing.Market;
+import io.github.saisyscmd.arbitrage.graph.TradeGraph;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
@@ -14,24 +13,21 @@ import org.springframework.stereotype.Component;
 @Component
 public class LoopDetector {
 
-  private final GraphBuilder graphBuilder;
   private final LoopFinder loopFinder;
   private final Duration forgetAfter;
   private final Map<Set<String>, Instant> lastSeen = new HashMap<>();
 
-  public LoopDetector(
-      GraphBuilder graphBuilder, LoopFinder loopFinder, DetectorProperties properties) {
-    this.graphBuilder = graphBuilder;
+  public LoopDetector(LoopFinder loopFinder, DetectorProperties properties) {
     this.loopFinder = loopFinder;
     this.forgetAfter = properties.forgetAfter();
   }
 
   // only returns loops that just opened, some stay open for hours
-  public List<Loop> findNew(List<Market> markets, Instant now) {
+  public List<Loop> findNew(TradeGraph graph, Instant now) {
 
     lastSeen.values().removeIf(seen -> seen.isBefore(now.minus(forgetAfter)));
 
-    return loopFinder.findAll(graphBuilder.build(markets)).stream()
+    return loopFinder.findAll(graph).stream()
         .filter(loop -> lastSeen.put(key(loop), now) == null)
         .toList();
   }

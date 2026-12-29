@@ -2,8 +2,13 @@ package io.github.saisyscmd.arbitrage.detector;
 
 import io.github.saisyscmd.arbitrage.feed.ExchangeFeed;
 import io.github.saisyscmd.arbitrage.feed.FeedProperties;
+import io.github.saisyscmd.arbitrage.graph.GraphBuilder;
+import io.github.saisyscmd.arbitrage.graph.TradeGraph;
 import io.github.saisyscmd.arbitrage.pricing.Market;
 import io.github.saisyscmd.arbitrage.pricing.PricingProperties;
+import io.github.saisyscmd.arbitrage.simulator.PaperTrade;
+import io.github.saisyscmd.arbitrage.simulator.PaperTrader;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -22,18 +27,24 @@ class LiveDetector {
 
   private final List<ExchangeFeed> feeds;
   private final List<String> symbols;
+  private final GraphBuilder graphBuilder;
   private final LoopDetector detector;
+  private final PaperTrader paperTrader;
   private final double tradeSizeUsd;
   private List<Instant> lastUpdates = List.of();
 
   LiveDetector(
       List<ExchangeFeed> feeds,
       FeedProperties feedProperties,
+      GraphBuilder graphBuilder,
       LoopDetector detector,
+      PaperTrader paperTrader,
       PricingProperties pricingProperties) {
     this.feeds = feeds;
     this.symbols = feedProperties.symbols();
+    this.graphBuilder = graphBuilder;
     this.detector = detector;
+    this.paperTrader = paperTrader;
     this.tradeSizeUsd = pricingProperties.tradeSizeUsd();
   }
 
@@ -48,7 +59,16 @@ class LiveDetector {
     }
 
     lastUpdates = updates;
-    detector.findNew(markets(), Instant.now()).forEach(this::logLoop);
+
+    TradeGraph graph = graphBuilder.build(markets());
+    Instant now = Instant.now();
+
+    paperTrader.finishDue(graph, now).forEach(this::logResult);
+
+    for (Loop loop : detector.findNew(graph, now)) {
+      logLoop(loop);
+      paperTrader.start(loop, now);
+    }
   }
 
   private List<Market> markets() {
@@ -70,6 +90,26 @@ class LiveDetector {
         loop,
         dollars(loop.profitBeforeFees()),
         dollars(loop.profitAfterFees()));
+  }
+
+  private void logResult(PaperTrade trade) {
+
+    long delay = Duration.between(trade.foundAt(), trade.finishedAt()).toMillis();
+
+    if (trade.afterDelay().isEmpty()) {
+      log.info("Couldn't fill {} after {} ms", trade.found(), delay);
+      return;
+    }
+
+    Loop after = trade.afterDelay().get();
+
+    log.info(
+        "Traded {} after {} ms: {} USD became {} USD before fees, {} USD after",
+        trade.found(),
+        delay,
+        dollars(trade.found().profitBeforeFees()),
+        dollars(after.profitBeforeFees()),
+        dollars(after.profitAfterFees()));
   }
 
   private String dollars(double profit) {

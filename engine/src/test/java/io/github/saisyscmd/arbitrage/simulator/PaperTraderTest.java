@@ -1,0 +1,110 @@
+package io.github.saisyscmd.arbitrage.simulator;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
+
+import io.github.saisyscmd.arbitrage.detector.Loop;
+import io.github.saisyscmd.arbitrage.graph.Edge;
+import io.github.saisyscmd.arbitrage.graph.Node;
+import io.github.saisyscmd.arbitrage.graph.TradeGraph;
+import io.github.saisyscmd.arbitrage.pricing.TradeRate;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+class PaperTraderTest {
+
+  private static final Instant START = Instant.parse("2026-12-29T22:00:00Z");
+  private static final Node KRAKEN_USD = new Node("USD", "kraken");
+  private static final Node KRAKEN_BTC = new Node("BTC", "kraken");
+  private static final Node COINBASE_USD = new Node("USD", "coinbase");
+  private static final Node COINBASE_BTC = new Node("BTC", "coinbase");
+
+  private final PaperTrader trader =
+      new PaperTrader(new SimulatorProperties(Duration.ofMillis(300)));
+
+  @Test
+  void waitsForTheDelay() {
+
+    trader.start(loop(50000, 50100), START);
+
+    assertThat(trader.finishDue(graph(50000, 50100), START.plusMillis(299))).isEmpty();
+    assertThat(trader.finishDue(graph(50000, 50100), START.plusMillis(300))).hasSize(1);
+  }
+
+  @Test
+  void finishesEachTradeOnce() {
+
+    trader.start(loop(50000, 50100), START);
+    trader.finishDue(graph(50000, 50100), START.plusMillis(300));
+
+    assertThat(trader.finishDue(graph(50000, 50100), START.plusMillis(350))).isEmpty();
+  }
+
+  @Test
+  void usesThePricesAfterTheDelay() {
+
+    trader.start(loop(50000, 50100), START);
+
+    PaperTrade trade = trader.finishDue(graph(50000, 50050), START.plusMillis(310)).getFirst();
+
+    assertThat(trade.found().profitBeforeFees()).isCloseTo(0.002, within(1e-9));
+    assertThat(trade.afterDelay().orElseThrow().profitBeforeFees()).isCloseTo(0.001, within(1e-9));
+    assertThat(trade.survived()).isTrue();
+    assertThat(trade.foundAt()).isEqualTo(START);
+    assertThat(trade.finishedAt()).isEqualTo(START.plusMillis(310));
+  }
+
+  @Test
+  void doesNotSurviveIfThePriceMovedTooFar() {
+
+    trader.start(loop(50000, 50100), START);
+
+    PaperTrade trade = trader.finishDue(graph(50000, 49950), START.plusMillis(300)).getFirst();
+
+    assertThat(trade.afterDelay().orElseThrow().profitBeforeFees()).isNegative();
+    assertThat(trade.survived()).isFalse();
+  }
+
+  @Test
+  void doesNotSurviveIfATradeCannotBeFilled() {
+
+    trader.start(loop(50000, 50100), START);
+
+    // coinbase dropped out
+    TradeGraph krakenOnly = new TradeGraph(List.of(edge(KRAKEN_USD, KRAKEN_BTC, 1 / 50000.0)));
+    PaperTrade trade = trader.finishDue(krakenOnly, START.plusMillis(300)).getFirst();
+
+    assertThat(trade.afterDelay()).isEmpty();
+    assertThat(trade.survived()).isFalse();
+  }
+
+  @Test
+  void onlyFinishesTheOnesThatAreDue() {
+
+    trader.start(loop(50000, 50100), START);
+    trader.start(loop(50000, 50200), START.plusMillis(100));
+
+    assertThat(trader.finishDue(graph(50000, 50100), START.plusMillis(350))).hasSize(1);
+    assertThat(trader.finishDue(graph(50000, 50100), START.plusMillis(400))).hasSize(1);
+  }
+
+  private static Loop loop(double buyPrice, double sellPrice) {
+    return new Loop(graph(buyPrice, sellPrice).edges());
+  }
+
+  // buy on kraken, sell on coinbase
+  private static TradeGraph graph(double buyPrice, double sellPrice) {
+    return new TradeGraph(
+        List.of(
+            edge(KRAKEN_USD, KRAKEN_BTC, 1 / buyPrice),
+            edge(KRAKEN_BTC, COINBASE_BTC, 1),
+            edge(COINBASE_BTC, COINBASE_USD, sellPrice),
+            edge(COINBASE_USD, KRAKEN_USD, 1)));
+  }
+
+  private static Edge edge(Node from, Node to, double rate) {
+    return new Edge(from, to, new TradeRate(rate, rate));
+  }
+}
