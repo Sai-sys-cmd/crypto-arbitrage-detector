@@ -12,7 +12,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
-public final class WebSocketConnection implements AutoCloseable {
+public final class WebSocketConnection implements MessageSender, AutoCloseable {
 
   private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(10);
   private static final ReceivedMessage CLOSED = new ReceivedMessage(Instant.EPOCH, "");
@@ -33,6 +33,7 @@ public final class WebSocketConnection implements AutoCloseable {
     }
   }
 
+  @Override
   public void send(String text) throws IOException, InterruptedException {
     try {
       socket.sendText(text, true).get();

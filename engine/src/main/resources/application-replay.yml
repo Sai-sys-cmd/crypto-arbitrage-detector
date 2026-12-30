@@ -1,0 +1,22 @@
+spring:
+  main:
+    web-application-type: none
+
+feeds:
+  enabled: false
+
+detector:
+  enabled: false
+
+storage:
+  source: replay
+
+replay:
+  enabled: true
+
+# there are thousands of these in a replay
+logging:
+  level:
+    io.github.saisyscmd.arbitrage.detector.LoopScanner: warn
+    io.github.saisyscmd.arbitrage.kraken.KrakenFeed: warn
+    io.github.saisyscmd.arbitrage.coinbase.CoinbaseFeed: warn

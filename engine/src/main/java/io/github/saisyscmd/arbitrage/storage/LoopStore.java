@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,9 +16,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class LoopStore {
 
   private final JdbcClient jdbc;
+  private final String source;
 
-  public LoopStore(JdbcClient jdbc) {
+  public LoopStore(JdbcClient jdbc, @Value("${storage.source}") String source) {
     this.jdbc = jdbc;
+    this.source = source;
   }
 
   // all or nothing, so a loop never ends up without its trades
@@ -32,18 +35,31 @@ public class LoopStore {
     }
   }
 
+  // so replaying twice doesn't save everything twice
+  @Transactional
+  public void deleteSource() {
+
+    jdbc.sql(
+            "delete from loop_trades where loop_id in (select id from loops where source = :source)")
+        .param("source", source)
+        .update();
+
+    jdbc.sql("delete from loops where source = :source").param("source", source).update();
+  }
+
   private long insertLoop(PaperTrade trade) {
 
     Loop found = trade.found();
 
     return jdbc.sql(
             """
-            insert into loops (path, found_at, profit_before_fees, profit_after_fees, finished_at,
+            insert into loops (source, path, found_at, profit_before_fees, profit_after_fees, finished_at,
               delayed_profit_before_fees, delayed_profit_after_fees, survived)
-            values (:path, :foundAt, :before, :after, :finishedAt,
+            values (:source, :path, :foundAt, :before, :after, :finishedAt,
               :delayedBefore, :delayedAfter, :survived)
             returning id
             """)
+        .param("source", source)
         .param("path", found.toString())
         .param("foundAt", utc(trade.foundAt()))
         .param("before", found.profitBeforeFees())

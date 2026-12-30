@@ -3,7 +3,7 @@ package io.github.saisyscmd.arbitrage.kraken;
 import io.github.saisyscmd.arbitrage.feed.ExchangeFeed;
 import io.github.saisyscmd.arbitrage.feed.FeedListener;
 import io.github.saisyscmd.arbitrage.feed.FeedProperties;
-import io.github.saisyscmd.arbitrage.feed.WebSocketConnection;
+import io.github.saisyscmd.arbitrage.feed.MessageSender;
 import java.io.IOException;
 import java.util.List;
 import java.util.Map;
@@ -38,13 +38,12 @@ public class KrakenFeed extends ExchangeFeed {
   }
 
   @Override
-  protected void subscribe(WebSocketConnection connection)
-      throws IOException, InterruptedException {
-    request(connection, "subscribe", symbols);
+  protected void subscribe(MessageSender sender) throws IOException, InterruptedException {
+    request(sender, "subscribe", symbols);
   }
 
   @Override
-  protected void handle(WebSocketConnection connection, String text)
+  protected void handle(MessageSender sender, String text)
       throws IOException, InterruptedException {
 
     KrakenMessage message = json.readValue(text, KrakenMessage.class);
@@ -58,16 +57,16 @@ public class KrakenFeed extends ExchangeFeed {
     if (!outOfSync.isEmpty()) {
       log.warn("Checksum mismatch, reloading {}", outOfSync);
 
-      request(connection, "unsubscribe", outOfSync);
-      request(connection, "subscribe", outOfSync);
+      request(sender, "unsubscribe", outOfSync);
+      request(sender, "subscribe", outOfSync);
     } else if (message.isBook() && message.isSnapshot()) {
       message.data().forEach(data -> logLoaded(data.symbol()));
     }
   }
 
-  private void request(WebSocketConnection connection, String method, List<String> symbols)
+  private void request(MessageSender sender, String method, List<String> symbols)
       throws IOException, InterruptedException {
     Map<String, Object> params = Map.of("channel", "book", "symbol", symbols, "depth", depth);
-    connection.send(json.writeValueAsString(Map.of("method", method, "params", params)));
+    sender.send(json.writeValueAsString(Map.of("method", method, "params", params)));
   }
 }

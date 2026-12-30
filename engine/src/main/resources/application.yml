@@ -86,7 +86,14 @@ simulator:
   # how long a real order would take to get there
   delay: 300ms
 
+storage:
+  source: live
+
 # scripts/record.sh turns this on
 recorder:
   enabled: false
   directory: ../data/raw
+
+# scripts/replay.sh turns this on
+replay:
+  enabled: false

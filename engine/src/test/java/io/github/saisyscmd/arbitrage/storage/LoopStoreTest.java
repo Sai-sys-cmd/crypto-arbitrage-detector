@@ -97,6 +97,21 @@ class LoopStoreTest {
   }
 
   @Test
+  void onlyDeletesItsOwnSource() {
+
+    PaperTrade trade = new PaperTrade(loop(50100), FOUND_AT, Optional.of(loop(50050)), FINISHED_AT);
+
+    LoopStore replayStore = new LoopStore(jdbc, "replay");
+
+    store.save(trade);
+    replayStore.save(trade);
+    replayStore.deleteSource();
+
+    assertThat(jdbc.sql("select source from loops").query(String.class).list())
+        .containsExactly("live");
+  }
+
+  @Test
   void savesNothingIfOneOfTheTradesFails() {
 
     // the second trade has no currency, so the database refuses it

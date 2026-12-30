@@ -4,7 +4,7 @@ import io.github.saisyscmd.arbitrage.coinbase.CoinbaseMessage.Event;
 import io.github.saisyscmd.arbitrage.feed.ExchangeFeed;
 import io.github.saisyscmd.arbitrage.feed.FeedListener;
 import io.github.saisyscmd.arbitrage.feed.FeedProperties;
-import io.github.saisyscmd.arbitrage.feed.WebSocketConnection;
+import io.github.saisyscmd.arbitrage.feed.MessageSender;
 import java.io.IOException;
 import java.util.List;
 import java.util.Map;
@@ -40,17 +40,16 @@ public class CoinbaseFeed extends ExchangeFeed {
   }
 
   @Override
-  protected void subscribe(WebSocketConnection connection)
-      throws IOException, InterruptedException {
+  protected void subscribe(MessageSender sender) throws IOException, InterruptedException {
 
     lastSequence = NONE;
 
-    send(connection, Map.of("type", "subscribe", "channel", "heartbeats"));
-    send(connection, Map.of("type", "subscribe", "channel", "level2", "product_ids", productIds));
+    send(sender, Map.of("type", "subscribe", "channel", "heartbeats"));
+    send(sender, Map.of("type", "subscribe", "channel", "level2", "product_ids", productIds));
   }
 
   @Override
-  protected void handle(WebSocketConnection connection, String text) throws IOException {
+  protected void handle(MessageSender sender, String text) throws IOException {
 
     CoinbaseMessage message = json.readValue(text, CoinbaseMessage.class);
 
@@ -78,8 +77,8 @@ public class CoinbaseFeed extends ExchangeFeed {
     lastSequence = sequence;
   }
 
-  private void send(WebSocketConnection connection, Map<String, Object> request)
+  private void send(MessageSender sender, Map<String, Object> request)
       throws IOException, InterruptedException {
-    connection.send(json.writeValueAsString(request));
+    sender.send(json.writeValueAsString(request));
   }
 }

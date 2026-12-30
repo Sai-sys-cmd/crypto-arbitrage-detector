@@ -36,12 +36,27 @@ public abstract class ExchangeFeed implements SmartLifecycle {
     this.listeners = listeners;
   }
 
-  protected abstract void subscribe(WebSocketConnection connection)
-      throws IOException, InterruptedException;
+  protected abstract void subscribe(MessageSender sender) throws IOException, InterruptedException;
 
   // throw an IOException to force a reconnect
-  protected abstract void handle(WebSocketConnection connection, String text)
+  protected abstract void handle(MessageSender sender, String text)
       throws IOException, InterruptedException;
+
+  // live messages and replayed ones both go through these three
+  public void connect(MessageSender sender) throws IOException, InterruptedException {
+    books.clearAll();
+    subscribe(sender);
+  }
+
+  public void process(MessageSender sender, ReceivedMessage message)
+      throws IOException, InterruptedException {
+    handle(sender, message.text());
+    lastUpdate = message.receivedAt();
+  }
+
+  public void disconnect() {
+    books.clearAll();
+  }
 
   public String exchange() {
     return exchange;
@@ -107,7 +122,7 @@ public abstract class ExchangeFeed implements SmartLifecycle {
     try {
       while (true) {
         streamUntilDisconnected();
-        books.clearAll();
+        disconnect();
         listeners.forEach(listener -> listener.disconnected(exchange, Instant.now()));
         Thread.sleep(properties.reconnectDelay());
       }
@@ -119,13 +134,12 @@ public abstract class ExchangeFeed implements SmartLifecycle {
   private void streamUntilDisconnected() throws InterruptedException {
     try (WebSocketConnection connection = new WebSocketConnection(httpClient, url)) {
       listeners.forEach(listener -> listener.connected(exchange, Instant.now()));
-      subscribe(connection);
+      connect(connection);
 
       while (true) {
         ReceivedMessage message = connection.next(properties.silenceTimeout());
         listeners.forEach(listener -> listener.received(exchange, message));
-        handle(connection, message.text());
-        lastUpdate = message.receivedAt();
+        process(connection, message);
       }
     } catch (IOException e) {
       log.warn("Lost {} connection: {}", exchange, e.getMessage());
