@@ -1,5 +1,7 @@
 package io.github.saisyscmd.arbitrage.detector;
 
+import io.github.saisyscmd.arbitrage.features.FeatureBuilder;
+import io.github.saisyscmd.arbitrage.features.MarketHistory;
 import io.github.saisyscmd.arbitrage.feed.ExchangeFeed;
 import io.github.saisyscmd.arbitrage.feed.FeedProperties;
 import io.github.saisyscmd.arbitrage.graph.GraphBuilder;
@@ -28,6 +30,8 @@ public class LoopScanner {
   private final List<String> symbols;
   private final GraphBuilder graphBuilder;
   private final LoopDetector detector;
+  private final MarketHistory history;
+  private final FeatureBuilder featureBuilder;
   private final PaperTrader paperTrader;
   private final LoopStore store;
   private final double tradeSizeUsd;
@@ -37,6 +41,8 @@ public class LoopScanner {
       FeedProperties feedProperties,
       GraphBuilder graphBuilder,
       LoopDetector detector,
+      MarketHistory history,
+      FeatureBuilder featureBuilder,
       PaperTrader paperTrader,
       LoopStore store,
       PricingProperties pricingProperties) {
@@ -44,6 +50,8 @@ public class LoopScanner {
     this.symbols = feedProperties.symbols();
     this.graphBuilder = graphBuilder;
     this.detector = detector;
+    this.history = history;
+    this.featureBuilder = featureBuilder;
     this.paperTrader = paperTrader;
     this.store = store;
     this.tradeSizeUsd = pricingProperties.tradeSizeUsd();
@@ -52,13 +60,15 @@ public class LoopScanner {
   // takes the time as an input so a replay can use the recorded time
   public void scan(Instant now, Consumer<Loop> onFound) {
 
-    TradeGraph graph = graphBuilder.build(markets());
+    List<Market> markets = markets();
+    TradeGraph graph = graphBuilder.build(markets);
+    history.add(markets, now);
 
     // before the slow database part
     for (Loop loop : detector.findNew(graph, now)) {
       onFound.accept(loop);
       logLoop(loop);
-      paperTrader.start(loop, now);
+      paperTrader.start(loop, featureBuilder.describe(loop, markets, now), now);
     }
 
     for (PaperTrade trade : paperTrader.finishDue(graph, now)) {

@@ -1,6 +1,7 @@
 package io.github.saisyscmd.arbitrage.storage;
 
 import io.github.saisyscmd.arbitrage.detector.Loop;
+import io.github.saisyscmd.arbitrage.features.TradeFeatures;
 import io.github.saisyscmd.arbitrage.graph.Edge;
 import io.github.saisyscmd.arbitrage.simulator.PaperTrade;
 import java.time.Instant;
@@ -31,7 +32,7 @@ public class LoopStore {
     List<Edge> trades = trade.found().trades();
 
     for (int position = 0; position < trades.size(); position++) {
-      insertTrade(id, position, trades.get(position));
+      insertTrade(id, position, trades.get(position), trade.features().get(position));
     }
   }
 
@@ -72,12 +73,14 @@ public class LoopStore {
         .single();
   }
 
-  private void insertTrade(long loopId, int position, Edge trade) {
+  private void insertTrade(long loopId, int position, Edge trade, TradeFeatures features) {
     jdbc.sql(
             """
             insert into loop_trades (loop_id, position, exchange, sold, bought,
-              rate_before_fee, rate_after_fee)
-            values (:loopId, :position, :exchange, :sold, :bought, :beforeFee, :afterFee)
+              rate_before_fee, rate_after_fee, best_level_usd, depth_usd, imbalance, spread,
+              volatility, price_age_ms, recent_move)
+            values (:loopId, :position, :exchange, :sold, :bought, :beforeFee, :afterFee,
+              :bestLevelUsd, :depthUsd, :imbalance, :spread, :volatility, :priceAge, :recentMove)
             """)
         .param("loopId", loopId)
         .param("position", position)
@@ -86,6 +89,13 @@ public class LoopStore {
         .param("bought", trade.to().currency())
         .param("beforeFee", trade.rate().beforeFee())
         .param("afterFee", trade.rate().afterFee())
+        .param("bestLevelUsd", features.bestLevelUsd())
+        .param("depthUsd", features.depthUsd())
+        .param("imbalance", features.imbalance())
+        .param("spread", features.spread())
+        .param("volatility", features.volatility().orElse(null))
+        .param("priceAge", features.priceAgeMillis())
+        .param("recentMove", features.recentMove())
         .update();
   }
 

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.within;
 
 import io.github.saisyscmd.arbitrage.detector.Loop;
+import io.github.saisyscmd.arbitrage.features.TradeFeatures;
 import io.github.saisyscmd.arbitrage.graph.Edge;
 import io.github.saisyscmd.arbitrage.graph.Node;
 import io.github.saisyscmd.arbitrage.pricing.TradeRate;
@@ -41,6 +42,11 @@ class LoopStoreTest {
   private static final Node COINBASE_USD = new Node("USD", "coinbase");
   private static final Node COINBASE_BTC = new Node("BTC", "coinbase");
 
+  private static final List<TradeFeatures> FEATURES =
+      List.of(
+          new TradeFeatures(5000, 90000, 0.8, 0.0002, Optional.of(0.0001), 250, 0.0003),
+          new TradeFeatures(300, 40000, 0.1, 0.0001, Optional.empty(), 0, 0));
+
   @Autowired private LoopStore store;
   @Autowired private JdbcClient jdbc;
 
@@ -52,7 +58,8 @@ class LoopStoreTest {
   @Test
   void savesALoopWithItsResult() {
 
-    store.save(new PaperTrade(loop(50100), FOUND_AT, Optional.of(loop(50050)), FINISHED_AT));
+    store.save(
+        new PaperTrade(loop(50100), FOUND_AT, FEATURES, Optional.of(loop(50050)), FINISHED_AT));
 
     Map<String, Object> row = jdbc.sql("select * from loops").query().singleRow();
 
@@ -71,7 +78,8 @@ class LoopStoreTest {
   @Test
   void savesTheTradesInOrder() {
 
-    store.save(new PaperTrade(loop(50100), FOUND_AT, Optional.of(loop(50050)), FINISHED_AT));
+    store.save(
+        new PaperTrade(loop(50100), FOUND_AT, FEATURES, Optional.of(loop(50050)), FINISHED_AT));
 
     List<String> trades =
         jdbc.sql(
@@ -84,9 +92,30 @@ class LoopStoreTest {
   }
 
   @Test
+  void savesTheFeaturesOfEachTrade() {
+
+    store.save(
+        new PaperTrade(loop(50100), FOUND_AT, FEATURES, Optional.of(loop(50050)), FINISHED_AT));
+
+    List<Map<String, Object>> rows =
+        jdbc.sql("select * from loop_trades order by position").query().listOfRows();
+
+    assertThat(rows.getFirst())
+        .containsEntry("best_level_usd", 5000.0)
+        .containsEntry("depth_usd", 90000.0)
+        .containsEntry("imbalance", 0.8)
+        .containsEntry("spread", 0.0002)
+        .containsEntry("volatility", 0.0001)
+        .containsEntry("price_age_ms", 250L)
+        .containsEntry("recent_move", 0.0003);
+
+    assertThat(rows.getLast()).containsEntry("volatility", null);
+  }
+
+  @Test
   void leavesTheResultEmptyIfItCouldNotBeFilled() {
 
-    store.save(new PaperTrade(loop(50100), FOUND_AT, Optional.empty(), FINISHED_AT));
+    store.save(new PaperTrade(loop(50100), FOUND_AT, FEATURES, Optional.empty(), FINISHED_AT));
 
     Map<String, Object> row = jdbc.sql("select * from loops").query().singleRow();
 
@@ -99,7 +128,8 @@ class LoopStoreTest {
   @Test
   void onlyDeletesItsOwnSource() {
 
-    PaperTrade trade = new PaperTrade(loop(50100), FOUND_AT, Optional.of(loop(50050)), FINISHED_AT);
+    PaperTrade trade =
+        new PaperTrade(loop(50100), FOUND_AT, FEATURES, Optional.of(loop(50050)), FINISHED_AT);
 
     LoopStore replayStore = new LoopStore(jdbc, "replay");
 
@@ -118,8 +148,8 @@ class LoopStoreTest {
     Edge broken = new Edge(new Node(null, "coinbase"), COINBASE_USD, new TradeRate(1, 1));
     Loop loop = new Loop(List.of(loop(50100).edges().getFirst(), broken));
 
-    assertThatThrownBy(
-            () -> store.save(new PaperTrade(loop, FOUND_AT, Optional.empty(), FINISHED_AT)))
+    assertThatThrownBy(() ->
+            store.save(new PaperTrade(loop, FOUND_AT, FEATURES, Optional.empty(), FINISHED_AT)))
         .hasMessageContaining("sold");
 
     assertThat(jdbc.sql("select count(*) from loops").query(Long.class).single()).isZero();

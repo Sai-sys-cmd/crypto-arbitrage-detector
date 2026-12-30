@@ -1,12 +1,14 @@
 package io.github.saisyscmd.arbitrage.simulator;
 
 import io.github.saisyscmd.arbitrage.detector.Loop;
+import io.github.saisyscmd.arbitrage.features.TradeFeatures;
 import io.github.saisyscmd.arbitrage.graph.TradeGraph;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Queue;
 import org.springframework.stereotype.Component;
 
@@ -20,8 +22,8 @@ public class PaperTrader {
     this.delay = properties.delay();
   }
 
-  public void start(Loop loop, Instant now) {
-    waiting.add(new Waiting(loop, now));
+  public void start(Loop loop, List<TradeFeatures> features, Instant now) {
+    waiting.add(new Waiting(loop, features, now));
   }
 
   // prices every trade again on the books as they are now, after the delay
@@ -33,11 +35,13 @@ public class PaperTrader {
     while (!waiting.isEmpty() && !waiting.peek().foundAt().plus(delay).isAfter(now)) {
       Waiting next = waiting.remove();
 
-      finished.add(new PaperTrade(next.loop(), next.foundAt(), next.loop().repriceOn(graph), now));
+      Optional<Loop> afterDelay = next.loop().repriceOn(graph);
+
+      finished.add(new PaperTrade(next.loop(), next.foundAt(), next.features(), afterDelay, now));
     }
 
     return finished;
   }
 
-  private record Waiting(Loop loop, Instant foundAt) {}
+  private record Waiting(Loop loop, List<TradeFeatures> features, Instant foundAt) {}
 }

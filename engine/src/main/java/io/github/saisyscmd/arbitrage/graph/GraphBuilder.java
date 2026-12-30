@@ -46,7 +46,7 @@ public class GraphBuilder {
       Double baseValue = dollarValues.get(market.base());
       Double quoteValue = dollarValues.get(market.quote());
 
-      if (baseValue == null || quoteValue == null) {
+      if (!market.hasPrices() || baseValue == null || quoteValue == null) {
         continue;
       }
 

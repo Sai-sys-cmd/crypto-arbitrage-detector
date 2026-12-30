@@ -27,7 +27,7 @@ class PaperTraderTest {
   @Test
   void waitsForTheDelay() {
 
-    trader.start(loop(50000, 50100), START);
+    trader.start(loop(50000, 50100), List.of(), START);
 
     assertThat(trader.finishDue(graph(50000, 50100), START.plusMillis(299))).isEmpty();
     assertThat(trader.finishDue(graph(50000, 50100), START.plusMillis(300))).hasSize(1);
@@ -36,7 +36,7 @@ class PaperTraderTest {
   @Test
   void finishesEachTradeOnce() {
 
-    trader.start(loop(50000, 50100), START);
+    trader.start(loop(50000, 50100), List.of(), START);
     trader.finishDue(graph(50000, 50100), START.plusMillis(300));
 
     assertThat(trader.finishDue(graph(50000, 50100), START.plusMillis(350))).isEmpty();
@@ -45,7 +45,7 @@ class PaperTraderTest {
   @Test
   void usesThePricesAfterTheDelay() {
 
-    trader.start(loop(50000, 50100), START);
+    trader.start(loop(50000, 50100), List.of(), START);
 
     PaperTrade trade = trader.finishDue(graph(50000, 50050), START.plusMillis(310)).getFirst();
 
@@ -59,7 +59,7 @@ class PaperTraderTest {
   @Test
   void doesNotSurviveIfThePriceMovedTooFar() {
 
-    trader.start(loop(50000, 50100), START);
+    trader.start(loop(50000, 50100), List.of(), START);
 
     PaperTrade trade = trader.finishDue(graph(50000, 49950), START.plusMillis(300)).getFirst();
 
@@ -70,7 +70,7 @@ class PaperTraderTest {
   @Test
   void doesNotSurviveIfATradeCannotBeFilled() {
 
-    trader.start(loop(50000, 50100), START);
+    trader.start(loop(50000, 50100), List.of(), START);
 
     // coinbase dropped out
     TradeGraph krakenOnly = new TradeGraph(List.of(edge(KRAKEN_USD, KRAKEN_BTC, 1 / 50000.0)));
@@ -83,8 +83,8 @@ class PaperTraderTest {
   @Test
   void onlyFinishesTheOnesThatAreDue() {
 
-    trader.start(loop(50000, 50100), START);
-    trader.start(loop(50000, 50200), START.plusMillis(100));
+    trader.start(loop(50000, 50100), List.of(), START);
+    trader.start(loop(50000, 50200), List.of(), START.plusMillis(100));
 
     assertThat(trader.finishDue(graph(50000, 50100), START.plusMillis(350))).hasSize(1);
     assertThat(trader.finishDue(graph(50000, 50100), START.plusMillis(400))).hasSize(1);

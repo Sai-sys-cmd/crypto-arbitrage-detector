@@ -4,16 +4,23 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 data_dir="$PWD/data"
-pid_file="$data_dir/recorder.pid"
 log_file="$data_dir/recorder.log"
+job="io.github.saisyscmd.arbitrage.recorder"
 
-is_running() {
-  [[ -f "$pid_file" ]] && ps -p "$(cat "$pid_file")" -o command= | grep -q recorder.jar
+recorder_pid() {
+  launchctl list "$job" 2>/dev/null | sed -n 's/.*"PID" = \([0-9]*\);/\1/p'
 }
 
-# cuts it off from vs code, quitting that used to stop the recording
-detach() {
-  exec python3.11 -c 'import os, sys; os.setsid(); os.execvp(sys.argv[1], sys.argv[1:])' "$@"
+is_running() {
+  [[ -n "$(recorder_pid)" ]]
+}
+
+remove_job() {
+  launchctl remove "$job" 2>/dev/null || true
+
+  while launchctl list "$job" >/dev/null 2>&1; do
+    sleep 0.2
+  done
 }
 
 start() {
@@ -29,17 +36,18 @@ start() {
   mkdir -p "$data_dir"
   cp engine/build/libs/engine-0.1.0.jar "$data_dir/recorder.jar"
 
-  detach java -Xmx1g -jar "$data_dir/recorder.jar" \
+  remove_job
+
+  # start this from terminal, macos stops it when vs code quits
+  # caffeinate keeps the mac awake
+  launchctl submit -l "$job" -o "$log_file" -e "$log_file" -- \
+    /bin/bash -c 'caffeinate -is -w $$ & exec "$@"' recorder \
+    /usr/bin/java -Xmx1g -jar "$data_dir/recorder.jar" \
     --recorder.enabled=true \
     --detector.enabled=false \
     --spring.flyway.enabled=false \
     --recorder.directory="$data_dir/raw" \
-    --spring.main.web-application-type=none \
-    >>"$log_file" 2>&1 </dev/null &
-  echo $! >"$pid_file"
-
-  # keeps the mac awake
-  detach caffeinate -is -w "$(cat "$pid_file")" >/dev/null 2>&1 </dev/null &
+    --spring.main.web-application-type=none
 
   sleep 15
   status
@@ -62,15 +70,7 @@ stop() {
     return
   fi
 
-  local pid
-  pid="$(cat "$pid_file")"
-  kill "$pid"
-
-  while ps -p "$pid" >/dev/null; do
-    sleep 0.2
-  done
-
-  rm "$pid_file"
+  remove_job
   echo "Stopped. Saved: $(du -sh "$data_dir/raw" | cut -f1)"
 }
 

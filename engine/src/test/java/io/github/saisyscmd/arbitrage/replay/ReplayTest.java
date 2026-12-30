@@ -11,6 +11,8 @@ import io.github.saisyscmd.arbitrage.detector.DetectorProperties;
 import io.github.saisyscmd.arbitrage.detector.LoopDetector;
 import io.github.saisyscmd.arbitrage.detector.LoopFinder;
 import io.github.saisyscmd.arbitrage.detector.LoopScanner;
+import io.github.saisyscmd.arbitrage.features.FeatureBuilder;
+import io.github.saisyscmd.arbitrage.features.MarketHistory;
 import io.github.saisyscmd.arbitrage.feed.ExchangeFeed;
 import io.github.saisyscmd.arbitrage.feed.FeedProperties;
 import io.github.saisyscmd.arbitrage.feed.ReceivedMessage;
@@ -71,6 +73,7 @@ class ReplayTest {
     assertThat(trade.found().profitBeforeFees()).isCloseTo(0.002, within(1e-9));
     assertThat(trade.afterDelay().orElseThrow().profitBeforeFees()).isCloseTo(0.001, within(1e-9));
     assertThat(trade.foundAt()).isBetween(START.plusMillis(30), START.plusMillis(250));
+    assertThat(trade.features()).hasSize(3);
 
     assertThat(Duration.between(trade.foundAt(), trade.finishedAt()))
         .isBetween(Duration.ofMillis(300), Duration.ofMillis(410));
@@ -132,12 +135,16 @@ class ReplayTest {
     LoopStore store = mock(LoopStore.class);
     doAnswer(call -> saved.add(call.getArgument(0))).when(store).save(any());
 
+    MarketHistory history = new MarketHistory();
+
     LoopScanner scanner =
         new LoopScanner(
             feeds,
             feedProperties,
             new GraphBuilder(new TradePricer(pricing), pricing),
             new LoopDetector(new LoopFinder(new BellmanFord()), detectorProperties),
+            history,
+            new FeatureBuilder(history),
             new PaperTrader(new SimulatorProperties(Duration.ofMillis(300))),
             store,
             pricing);
