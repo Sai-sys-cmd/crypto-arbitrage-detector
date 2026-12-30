@@ -51,8 +51,12 @@ class KrakenFeedTest {
   }
 
   @Test
-  void remembersWhenTheLastUpdateArrived() {
-    await().until(() -> feed.lastUpdate().isAfter(Instant.EPOCH));
+  void remembersTheOldestUpdateUntilItIsTaken() {
+
+    await().until(() -> feed.updateCount() == 1);
+
+    assertThat(feed.takeOldestUpdate()).isPresent();
+    assertThat(feed.takeOldestUpdate()).isEmpty();
   }
 
   @Test

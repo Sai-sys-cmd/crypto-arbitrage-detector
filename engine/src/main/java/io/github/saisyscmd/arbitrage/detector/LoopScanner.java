@@ -13,6 +13,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -49,18 +50,20 @@ public class LoopScanner {
   }
 
   // takes the time as an input so a replay can use the recorded time
-  public void scan(Instant now) {
+  public void scan(Instant now, Consumer<Loop> onFound) {
 
     TradeGraph graph = graphBuilder.build(markets());
+
+    // before the slow database part
+    for (Loop loop : detector.findNew(graph, now)) {
+      onFound.accept(loop);
+      logLoop(loop);
+      paperTrader.start(loop, now);
+    }
 
     for (PaperTrade trade : paperTrader.finishDue(graph, now)) {
       logResult(trade);
       store.save(trade);
-    }
-
-    for (Loop loop : detector.findNew(graph, now)) {
-      logLoop(loop);
-      paperTrader.start(loop, now);
     }
   }
 

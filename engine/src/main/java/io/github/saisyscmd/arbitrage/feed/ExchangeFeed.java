@@ -6,6 +6,9 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.atomic.LongAdder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.SmartLifecycle;
@@ -21,7 +24,8 @@ public abstract class ExchangeFeed implements SmartLifecycle {
   private final List<FeedListener> listeners;
   private final HttpClient httpClient = HttpClient.newHttpClient();
   private volatile Thread thread;
-  private volatile Instant lastUpdate = Instant.EPOCH;
+  private final LongAdder updateCount = new LongAdder();
+  private final AtomicReference<Instant> oldestUpdate = new AtomicReference<>();
 
   protected ExchangeFeed(
       String exchange,
@@ -38,8 +42,8 @@ public abstract class ExchangeFeed implements SmartLifecycle {
 
   protected abstract void subscribe(MessageSender sender) throws IOException, InterruptedException;
 
-  // throw an IOException to force a reconnect
-  protected abstract void handle(MessageSender sender, String text)
+  // returns true if it changed a book, throw an IOException to force a reconnect
+  protected abstract boolean handle(MessageSender sender, String text)
       throws IOException, InterruptedException;
 
   // live messages and replayed ones both go through these three
@@ -50,8 +54,10 @@ public abstract class ExchangeFeed implements SmartLifecycle {
 
   public void process(MessageSender sender, ReceivedMessage message)
       throws IOException, InterruptedException {
-    handle(sender, message.text());
-    lastUpdate = message.receivedAt();
+    if (handle(sender, message.text())) {
+      updateCount.increment();
+      oldestUpdate.compareAndSet(null, message.receivedAt());
+    }
   }
 
   public void disconnect() {
@@ -70,9 +76,13 @@ public abstract class ExchangeFeed implements SmartLifecycle {
     return books.loadedCount();
   }
 
-  // when the newest message already in the books arrived
-  public Instant lastUpdate() {
-    return lastUpdate;
+  public long updateCount() {
+    return updateCount.sum();
+  }
+
+  // when the first update since the last call arrived, empty if there weren't any
+  public Optional<Instant> takeOldestUpdate() {
+    return Optional.ofNullable(oldestUpdate.getAndSet(null));
   }
 
   public OrderBook book(String symbol) {

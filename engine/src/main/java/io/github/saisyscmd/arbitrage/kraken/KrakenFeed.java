@@ -43,7 +43,7 @@ public class KrakenFeed extends ExchangeFeed {
   }
 
   @Override
-  protected void handle(MessageSender sender, String text)
+  protected boolean handle(MessageSender sender, String text)
       throws IOException, InterruptedException {
 
     KrakenMessage message = json.readValue(text, KrakenMessage.class);
@@ -62,6 +62,8 @@ public class KrakenFeed extends ExchangeFeed {
     } else if (message.isBook() && message.isSnapshot()) {
       message.data().forEach(data -> logLoaded(data.symbol()));
     }
+
+    return message.isBook();
   }
 
   private void request(MessageSender sender, String method, List<String> symbols)

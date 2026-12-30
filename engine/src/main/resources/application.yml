@@ -77,7 +77,7 @@ pricing:
 
 detector:
   enabled: true
-  interval: 50ms
+  interval: 20ms
 
   # a loop has to be gone this long before it counts as a new one
   forget-after: 5s

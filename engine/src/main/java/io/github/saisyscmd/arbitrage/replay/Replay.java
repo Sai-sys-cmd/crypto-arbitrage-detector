@@ -77,6 +77,7 @@ public class Replay implements ApplicationRunner {
     Instant nextScan = null;
     Instant hour = Instant.MIN;
     long messages = 0;
+    long started = System.nanoTime();
 
     while (true) {
       ExchangeFeed feed = earliest(recordings);
@@ -97,7 +98,7 @@ public class Replay implements ApplicationRunner {
 
       // the books have everything up to nextScan now, same as they did live
       if (event.receivedAt().isAfter(nextScan)) {
-        scanner.scan(nextScan);
+        scanner.scan(nextScan, loop -> {});
         nextScan = event.receivedAt().plus(scanInterval);
       }
 
@@ -110,7 +111,14 @@ public class Replay implements ApplicationRunner {
       }
     }
 
-    log.info("Replayed {} messages", messages);
+    long updates = feeds.stream().mapToLong(ExchangeFeed::updateCount).sum();
+    double seconds = (System.nanoTime() - started) / 1e9;
+
+    log.info(
+        "Replayed {} messages in {} s, {} book updates per second",
+        messages,
+        Math.round(seconds),
+        Math.round(updates / seconds));
   }
 
   private static ExchangeFeed earliest(Map<ExchangeFeed, RecordingReader> recordings) {

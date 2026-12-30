@@ -49,7 +49,7 @@ public class CoinbaseFeed extends ExchangeFeed {
   }
 
   @Override
-  protected void handle(MessageSender sender, String text) throws IOException {
+  protected boolean handle(MessageSender sender, String text) throws IOException {
 
     CoinbaseMessage message = json.readValue(text, CoinbaseMessage.class);
 
@@ -65,6 +65,8 @@ public class CoinbaseFeed extends ExchangeFeed {
           .filter(Event::isSnapshot)
           .forEach(event -> logLoaded(event.symbol()));
     }
+
+    return message.isBook();
   }
 
   // coinbase has no checksum, but a skipped number means we missed a message
