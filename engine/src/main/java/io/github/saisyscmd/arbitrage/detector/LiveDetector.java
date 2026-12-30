@@ -8,6 +8,7 @@ import io.github.saisyscmd.arbitrage.pricing.Market;
 import io.github.saisyscmd.arbitrage.pricing.PricingProperties;
 import io.github.saisyscmd.arbitrage.simulator.PaperTrade;
 import io.github.saisyscmd.arbitrage.simulator.PaperTrader;
+import io.github.saisyscmd.arbitrage.storage.LoopStore;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -30,6 +31,7 @@ class LiveDetector {
   private final GraphBuilder graphBuilder;
   private final LoopDetector detector;
   private final PaperTrader paperTrader;
+  private final LoopStore store;
   private final double tradeSizeUsd;
   private List<Instant> lastUpdates = List.of();
 
@@ -39,12 +41,14 @@ class LiveDetector {
       GraphBuilder graphBuilder,
       LoopDetector detector,
       PaperTrader paperTrader,
+      LoopStore store,
       PricingProperties pricingProperties) {
     this.feeds = feeds;
     this.symbols = feedProperties.symbols();
     this.graphBuilder = graphBuilder;
     this.detector = detector;
     this.paperTrader = paperTrader;
+    this.store = store;
     this.tradeSizeUsd = pricingProperties.tradeSizeUsd();
   }
 
@@ -63,7 +67,10 @@ class LiveDetector {
     TradeGraph graph = graphBuilder.build(markets());
     Instant now = Instant.now();
 
-    paperTrader.finishDue(graph, now).forEach(this::logResult);
+    for (PaperTrade trade : paperTrader.finishDue(graph, now)) {
+      logResult(trade);
+      store.save(trade);
+    }
 
     for (Loop loop : detector.findNew(graph, now)) {
       logLoop(loop);

@@ -1,0 +1,122 @@
+package io.github.saisyscmd.arbitrage.storage;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.within;
+
+import io.github.saisyscmd.arbitrage.detector.Loop;
+import io.github.saisyscmd.arbitrage.graph.Edge;
+import io.github.saisyscmd.arbitrage.graph.Node;
+import io.github.saisyscmd.arbitrage.pricing.TradeRate;
+import io.github.saisyscmd.arbitrage.simulator.PaperTrade;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+
+// runs against a real postgres, skipped if docker is closed
+@SpringBootTest(
+    properties = {"feeds.enabled=false", "detector.enabled=false", "spring.flyway.enabled=true"})
+@Testcontainers(disabledWithoutDocker = true)
+class LoopStoreTest {
+
+  @Container @ServiceConnection
+  private static final PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:18");
+
+  private static final Instant FOUND_AT = Instant.parse("2026-12-29T22:00:00.123Z");
+  private static final Instant FINISHED_AT = FOUND_AT.plusMillis(310);
+
+  private static final Node KRAKEN_USD = new Node("USD", "kraken");
+  private static final Node KRAKEN_BTC = new Node("BTC", "kraken");
+  private static final Node COINBASE_USD = new Node("USD", "coinbase");
+  private static final Node COINBASE_BTC = new Node("BTC", "coinbase");
+
+  @Autowired private LoopStore store;
+  @Autowired private JdbcClient jdbc;
+
+  @BeforeEach
+  void clearTables() {
+    jdbc.sql("truncate loops, loop_trades").update();
+  }
+
+  @Test
+  void savesALoopWithItsResult() {
+
+    store.save(new PaperTrade(loop(50100), FOUND_AT, Optional.of(loop(50050)), FINISHED_AT));
+
+    Map<String, Object> row = jdbc.sql("select * from loops").query().singleRow();
+
+    assertThat(row)
+        .containsEntry(
+            "path", "USD@kraken -> BTC@kraken -> BTC@coinbase -> USD@coinbase -> USD@kraken")
+        .containsEntry("found_at", Timestamp.from(FOUND_AT))
+        .containsEntry("finished_at", Timestamp.from(FINISHED_AT))
+        .containsEntry("survived", true);
+
+    assertThat((double) row.get("profit_before_fees")).isCloseTo(0.002, within(1e-9));
+    assertThat((double) row.get("delayed_profit_before_fees")).isCloseTo(0.001, within(1e-9));
+    assertThat((double) row.get("delayed_profit_after_fees")).isNegative();
+  }
+
+  @Test
+  void savesTheTradesInOrder() {
+
+    store.save(new PaperTrade(loop(50100), FOUND_AT, Optional.of(loop(50050)), FINISHED_AT));
+
+    List<String> trades =
+        jdbc.sql(
+                "select exchange || ' ' || sold || ' to ' || bought from loop_trades"
+                    + " order by position")
+            .query(String.class)
+            .list();
+
+    assertThat(trades).containsExactly("kraken USD to BTC", "coinbase BTC to USD");
+  }
+
+  @Test
+  void leavesTheResultEmptyIfItCouldNotBeFilled() {
+
+    store.save(new PaperTrade(loop(50100), FOUND_AT, Optional.empty(), FINISHED_AT));
+
+    Map<String, Object> row = jdbc.sql("select * from loops").query().singleRow();
+
+    assertThat(row)
+        .containsEntry("delayed_profit_before_fees", null)
+        .containsEntry("delayed_profit_after_fees", null)
+        .containsEntry("survived", false);
+  }
+
+  @Test
+  void savesNothingIfOneOfTheTradesFails() {
+
+    // the second trade has no currency, so the database refuses it
+    Edge broken = new Edge(new Node(null, "coinbase"), COINBASE_USD, new TradeRate(1, 1));
+    Loop loop = new Loop(List.of(loop(50100).edges().getFirst(), broken));
+
+    assertThatThrownBy(
+            () -> store.save(new PaperTrade(loop, FOUND_AT, Optional.empty(), FINISHED_AT)))
+        .hasMessageContaining("sold");
+
+    assertThat(jdbc.sql("select count(*) from loops").query(Long.class).single()).isZero();
+  }
+
+  // buy at 50000 on kraken, sell on coinbase, 0.8% fee on both
+  private static Loop loop(double sellPrice) {
+    return new Loop(
+        List.of(
+            new Edge(KRAKEN_USD, KRAKEN_BTC, new TradeRate(1 / 50000.0, 1 / 50400.0)),
+            new Edge(KRAKEN_BTC, COINBASE_BTC, new TradeRate(1, 1)),
+            new Edge(COINBASE_BTC, COINBASE_USD, new TradeRate(sellPrice, sellPrice * 0.992)),
+            new Edge(COINBASE_USD, KRAKEN_USD, new TradeRate(1, 1))));
+  }
+}

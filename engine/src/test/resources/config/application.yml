@@ -1,0 +1,4 @@
+# most tests don't need a database
+spring:
+  flyway:
+    enabled: false

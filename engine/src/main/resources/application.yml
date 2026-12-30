@@ -2,6 +2,12 @@ spring:
   application:
     name: engine
 
+  # started with docker compose up -d
+  datasource:
+    url: jdbc:postgresql://localhost:5432/arbitrage
+    username: arbitrage
+    password: arbitrage
+
 feeds:
   enabled: true
   # top 30 by volume on both exchanges, from scripts/choose_pairs.py (dec 27)

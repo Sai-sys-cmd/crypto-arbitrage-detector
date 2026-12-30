@@ -32,6 +32,7 @@ start() {
   detach java -Xmx1g -jar "$data_dir/recorder.jar" \
     --recorder.enabled=true \
     --detector.enabled=false \
+    --spring.flyway.enabled=false \
     --recorder.directory="$data_dir/raw" \
     --spring.main.web-application-type=none \
     >>"$log_file" 2>&1 </dev/null &
