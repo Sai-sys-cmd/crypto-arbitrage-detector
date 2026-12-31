@@ -23,6 +23,8 @@ import io.github.saisyscmd.arbitrage.pricing.PricingProperties.Fees;
 import io.github.saisyscmd.arbitrage.pricing.TradePricer;
 import io.github.saisyscmd.arbitrage.recorder.Recorder;
 import io.github.saisyscmd.arbitrage.recorder.RecorderProperties;
+import io.github.saisyscmd.arbitrage.scoring.LoopScorer;
+import io.github.saisyscmd.arbitrage.scoring.ScoringProperties;
 import io.github.saisyscmd.arbitrage.simulator.PaperTrade;
 import io.github.saisyscmd.arbitrage.simulator.PaperTrader;
 import io.github.saisyscmd.arbitrage.simulator.SimulatorProperties;
@@ -145,6 +147,7 @@ class ReplayTest {
             new LoopDetector(new LoopFinder(new BellmanFord()), detectorProperties),
             history,
             new FeatureBuilder(history),
+            new LoopScorer(new ScoringProperties(false, null, null), new JsonMapper()),
             new PaperTrader(new SimulatorProperties(Duration.ofMillis(300))),
             store,
             pricing);

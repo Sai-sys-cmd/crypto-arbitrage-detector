@@ -2,12 +2,14 @@ package io.github.saisyscmd.arbitrage.detector;
 
 import io.github.saisyscmd.arbitrage.features.FeatureBuilder;
 import io.github.saisyscmd.arbitrage.features.MarketHistory;
+import io.github.saisyscmd.arbitrage.features.TradeFeatures;
 import io.github.saisyscmd.arbitrage.feed.ExchangeFeed;
 import io.github.saisyscmd.arbitrage.feed.FeedProperties;
 import io.github.saisyscmd.arbitrage.graph.GraphBuilder;
 import io.github.saisyscmd.arbitrage.graph.TradeGraph;
 import io.github.saisyscmd.arbitrage.pricing.Market;
 import io.github.saisyscmd.arbitrage.pricing.PricingProperties;
+import io.github.saisyscmd.arbitrage.scoring.LoopScorer;
 import io.github.saisyscmd.arbitrage.simulator.PaperTrade;
 import io.github.saisyscmd.arbitrage.simulator.PaperTrader;
 import io.github.saisyscmd.arbitrage.storage.LoopStore;
@@ -32,6 +34,7 @@ public class LoopScanner {
   private final LoopDetector detector;
   private final MarketHistory history;
   private final FeatureBuilder featureBuilder;
+  private final LoopScorer scorer;
   private final PaperTrader paperTrader;
   private final LoopStore store;
   private final double tradeSizeUsd;
@@ -43,6 +46,7 @@ public class LoopScanner {
       LoopDetector detector,
       MarketHistory history,
       FeatureBuilder featureBuilder,
+      LoopScorer scorer,
       PaperTrader paperTrader,
       LoopStore store,
       PricingProperties pricingProperties) {
@@ -52,6 +56,7 @@ public class LoopScanner {
     this.detector = detector;
     this.history = history;
     this.featureBuilder = featureBuilder;
+    this.scorer = scorer;
     this.paperTrader = paperTrader;
     this.store = store;
     this.tradeSizeUsd = pricingProperties.tradeSizeUsd();
@@ -68,7 +73,9 @@ public class LoopScanner {
     for (Loop loop : detector.findNew(graph, now)) {
       onFound.accept(loop);
       logLoop(loop);
-      paperTrader.start(loop, featureBuilder.describe(loop, markets, now), now);
+
+      List<TradeFeatures> features = featureBuilder.describe(loop, markets, now);
+      paperTrader.start(loop, features, scorer.score(loop, features), now);
     }
 
     for (PaperTrade trade : paperTrader.finishDue(graph, now)) {
@@ -110,9 +117,10 @@ public class LoopScanner {
     Loop after = trade.afterDelay().get();
 
     log.info(
-        "Traded {} after {} ms: {} USD became {} USD before fees, {} USD after",
+        "Traded {} after {} ms, score {}: {} USD became {} USD before fees, {} USD after",
         trade.found(),
         delay,
+        trade.score().map(score -> String.format("%.2f", score)).orElse("missing"),
         dollars(trade.found().profitBeforeFees()),
         dollars(after.profitBeforeFees()),
         dollars(after.profitAfterFees()));

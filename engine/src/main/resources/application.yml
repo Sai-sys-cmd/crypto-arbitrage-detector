@@ -86,6 +86,12 @@ simulator:
   # how long a real order would take to get there
   delay: 300ms
 
+# the python service in model/
+scoring:
+  enabled: true
+  url: http://localhost:8000/score
+  timeout: 1s
+
 storage:
   source: live
 

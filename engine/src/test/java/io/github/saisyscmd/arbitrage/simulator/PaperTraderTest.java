@@ -11,11 +11,16 @@ import io.github.saisyscmd.arbitrage.pricing.TradeRate;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.Test;
 
 class PaperTraderTest {
 
   private static final Instant START = Instant.parse("2026-12-29T22:00:00Z");
+  private static final CompletableFuture<Optional<Double>> NO_SCORE =
+      CompletableFuture.completedFuture(Optional.empty());
+
   private static final Node KRAKEN_USD = new Node("USD", "kraken");
   private static final Node KRAKEN_BTC = new Node("BTC", "kraken");
   private static final Node COINBASE_USD = new Node("USD", "coinbase");
@@ -27,7 +32,7 @@ class PaperTraderTest {
   @Test
   void waitsForTheDelay() {
 
-    trader.start(loop(50000, 50100), List.of(), START);
+    trader.start(loop(50000, 50100), List.of(), NO_SCORE, START);
 
     assertThat(trader.finishDue(graph(50000, 50100), START.plusMillis(299))).isEmpty();
     assertThat(trader.finishDue(graph(50000, 50100), START.plusMillis(300))).hasSize(1);
@@ -36,7 +41,7 @@ class PaperTraderTest {
   @Test
   void finishesEachTradeOnce() {
 
-    trader.start(loop(50000, 50100), List.of(), START);
+    trader.start(loop(50000, 50100), List.of(), NO_SCORE, START);
     trader.finishDue(graph(50000, 50100), START.plusMillis(300));
 
     assertThat(trader.finishDue(graph(50000, 50100), START.plusMillis(350))).isEmpty();
@@ -45,7 +50,7 @@ class PaperTraderTest {
   @Test
   void usesThePricesAfterTheDelay() {
 
-    trader.start(loop(50000, 50100), List.of(), START);
+    trader.start(loop(50000, 50100), List.of(), NO_SCORE, START);
 
     PaperTrade trade = trader.finishDue(graph(50000, 50050), START.plusMillis(310)).getFirst();
 
@@ -59,7 +64,7 @@ class PaperTraderTest {
   @Test
   void doesNotSurviveIfThePriceMovedTooFar() {
 
-    trader.start(loop(50000, 50100), List.of(), START);
+    trader.start(loop(50000, 50100), List.of(), NO_SCORE, START);
 
     PaperTrade trade = trader.finishDue(graph(50000, 49950), START.plusMillis(300)).getFirst();
 
@@ -70,7 +75,7 @@ class PaperTraderTest {
   @Test
   void doesNotSurviveIfATradeCannotBeFilled() {
 
-    trader.start(loop(50000, 50100), List.of(), START);
+    trader.start(loop(50000, 50100), List.of(), NO_SCORE, START);
 
     // coinbase dropped out
     TradeGraph krakenOnly = new TradeGraph(List.of(edge(KRAKEN_USD, KRAKEN_BTC, 1 / 50000.0)));
@@ -83,11 +88,34 @@ class PaperTraderTest {
   @Test
   void onlyFinishesTheOnesThatAreDue() {
 
-    trader.start(loop(50000, 50100), List.of(), START);
-    trader.start(loop(50000, 50200), List.of(), START.plusMillis(100));
+    trader.start(loop(50000, 50100), List.of(), NO_SCORE, START);
+    trader.start(loop(50000, 50200), List.of(), NO_SCORE, START.plusMillis(100));
 
     assertThat(trader.finishDue(graph(50000, 50100), START.plusMillis(350))).hasSize(1);
     assertThat(trader.finishDue(graph(50000, 50100), START.plusMillis(400))).hasSize(1);
+  }
+
+  @Test
+  void keepsAScoreThatArrivedDuringTheDelay() {
+
+    CompletableFuture<Optional<Double>> score = new CompletableFuture<>();
+    trader.start(loop(50000, 50100), List.of(), score, START);
+    score.complete(Optional.of(0.71));
+
+    PaperTrade trade = trader.finishDue(graph(50000, 50100), START.plusMillis(300)).getFirst();
+
+    assertThat(trade.score()).contains(0.71);
+  }
+
+  @Test
+  void doesNotWaitForALateScore() {
+
+    trader.start(loop(50000, 50100), List.of(), new CompletableFuture<>(), START);
+
+    PaperTrade trade = trader.finishDue(graph(50000, 50100), START.plusMillis(300)).getFirst();
+
+    assertThat(trade.score()).isEmpty();
+    assertThat(trade.survived()).isTrue();
   }
 
   private static Loop loop(double buyPrice, double sellPrice) {

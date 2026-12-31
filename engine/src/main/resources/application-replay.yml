@@ -8,6 +8,10 @@ feeds:
 detector:
   enabled: false
 
+# the model was trained on these loops, so its scores wouldn't mean anything
+scoring:
+  enabled: false
+
 storage:
   source: replay
 

@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Queue;
+import java.util.concurrent.CompletableFuture;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -22,8 +23,12 @@ public class PaperTrader {
     this.delay = properties.delay();
   }
 
-  public void start(Loop loop, List<TradeFeatures> features, Instant now) {
-    waiting.add(new Waiting(loop, features, now));
+  public void start(
+      Loop loop,
+      List<TradeFeatures> features,
+      CompletableFuture<Optional<Double>> score,
+      Instant now) {
+    waiting.add(new Waiting(loop, features, score, now));
   }
 
   // prices every trade again on the books as they are now, after the delay
@@ -35,13 +40,20 @@ public class PaperTrader {
     while (!waiting.isEmpty() && !waiting.peek().foundAt().plus(delay).isAfter(now)) {
       Waiting next = waiting.remove();
 
+      // doesn't wait, a score that isn't here by now came too late
+      Optional<Double> score = next.score().getNow(Optional.empty());
       Optional<Loop> afterDelay = next.loop().repriceOn(graph);
 
-      finished.add(new PaperTrade(next.loop(), next.foundAt(), next.features(), afterDelay, now));
+      finished.add(
+          new PaperTrade(next.loop(), next.foundAt(), next.features(), score, afterDelay, now));
     }
 
     return finished;
   }
 
-  private record Waiting(Loop loop, List<TradeFeatures> features, Instant foundAt) {}
+  private record Waiting(
+      Loop loop,
+      List<TradeFeatures> features,
+      CompletableFuture<Optional<Double>> score,
+      Instant foundAt) {}
 }

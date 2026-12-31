@@ -6,11 +6,12 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
-// afterDelay is empty if one of the trades couldn't be filled
+// score is empty if the model didn't answer in time, afterDelay if a trade couldn't be filled
 public record PaperTrade(
     Loop found,
     Instant foundAt,
     List<TradeFeatures> features,
+    Optional<Double> score,
     Optional<Loop> afterDelay,
     Instant finishedAt) {
 
