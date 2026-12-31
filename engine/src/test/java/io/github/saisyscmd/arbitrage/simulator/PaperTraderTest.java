@@ -8,6 +8,7 @@ import io.github.saisyscmd.arbitrage.graph.Edge;
 import io.github.saisyscmd.arbitrage.graph.Node;
 import io.github.saisyscmd.arbitrage.graph.TradeGraph;
 import io.github.saisyscmd.arbitrage.pricing.TradeRate;
+import io.github.saisyscmd.arbitrage.scoring.Score;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -18,7 +19,7 @@ import org.junit.jupiter.api.Test;
 class PaperTraderTest {
 
   private static final Instant START = Instant.parse("2026-12-29T22:00:00Z");
-  private static final CompletableFuture<Optional<Double>> NO_SCORE =
+  private static final CompletableFuture<Optional<Score>> NO_SCORE =
       CompletableFuture.completedFuture(Optional.empty());
 
   private static final Node KRAKEN_USD = new Node("USD", "kraken");
@@ -98,13 +99,13 @@ class PaperTraderTest {
   @Test
   void keepsAScoreThatArrivedDuringTheDelay() {
 
-    CompletableFuture<Optional<Double>> score = new CompletableFuture<>();
+    CompletableFuture<Optional<Score>> score = new CompletableFuture<>();
     trader.start(loop(50000, 50100), List.of(), score, START);
-    score.complete(Optional.of(0.71));
+    score.complete(Optional.of(new Score(0.71, true)));
 
     PaperTrade trade = trader.finishDue(graph(50000, 50100), START.plusMillis(300)).getFirst();
 
-    assertThat(trade.score()).contains(0.71);
+    assertThat(trade.score()).contains(new Score(0.71, true));
   }
 
   @Test

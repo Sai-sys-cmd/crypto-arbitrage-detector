@@ -15,8 +15,12 @@ import org.springframework.stereotype.Component;
 public class EngineMetrics {
 
   private final Timer latency;
+  private final List<ExchangeFeed> feeds;
+  private final long started = System.nanoTime();
 
   public EngineMetrics(MeterRegistry registry, List<ExchangeFeed> feeds) {
+
+    this.feeds = feeds;
 
     // the default only remembers the last few minutes
     latency =
@@ -38,11 +42,19 @@ public class EngineMetrics {
     latency.record(Duration.between(updateArrived, loopFound));
   }
 
-  long loopCount() {
+  public long loopCount() {
     return latency.count();
   }
 
-  double latencyMillis(double percentile) {
+  public long updatesPerSecond() {
+
+    double seconds = (System.nanoTime() - started) / 1e9;
+    long updates = feeds.stream().mapToLong(ExchangeFeed::updateCount).sum();
+
+    return Math.round(updates / seconds);
+  }
+
+  public double latencyMillis(double percentile) {
 
     for (ValueAtPercentile value : latency.takeSnapshot().percentileValues()) {
       if (value.percentile() == percentile) {

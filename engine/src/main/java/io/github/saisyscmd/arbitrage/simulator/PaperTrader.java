@@ -3,6 +3,7 @@ package io.github.saisyscmd.arbitrage.simulator;
 import io.github.saisyscmd.arbitrage.detector.Loop;
 import io.github.saisyscmd.arbitrage.features.TradeFeatures;
 import io.github.saisyscmd.arbitrage.graph.TradeGraph;
+import io.github.saisyscmd.arbitrage.scoring.Score;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayDeque;
@@ -26,7 +27,7 @@ public class PaperTrader {
   public void start(
       Loop loop,
       List<TradeFeatures> features,
-      CompletableFuture<Optional<Double>> score,
+      CompletableFuture<Optional<Score>> score,
       Instant now) {
     waiting.add(new Waiting(loop, features, score, now));
   }
@@ -41,7 +42,7 @@ public class PaperTrader {
       Waiting next = waiting.remove();
 
       // doesn't wait, a score that isn't here by now came too late
-      Optional<Double> score = next.score().getNow(Optional.empty());
+      Optional<Score> score = next.score().getNow(Optional.empty());
       Optional<Loop> afterDelay = next.loop().repriceOn(graph);
 
       finished.add(
@@ -54,6 +55,6 @@ public class PaperTrader {
   private record Waiting(
       Loop loop,
       List<TradeFeatures> features,
-      CompletableFuture<Optional<Double>> score,
+      CompletableFuture<Optional<Score>> score,
       Instant foundAt) {}
 }

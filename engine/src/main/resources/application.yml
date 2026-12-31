@@ -8,6 +8,10 @@ spring:
     username: arbitrage
     password: arbitrage
 
+# only reachable from this computer
+server:
+  address: localhost
+
 feeds:
   enabled: true
   # top 30 by volume on both exchanges, from scripts/choose_pairs.py (dec 27)
@@ -95,10 +99,9 @@ scoring:
 storage:
   source: live
 
-# scripts/record.sh turns this on
+# scripts/record.sh turns this on and sets the directory
 recorder:
   enabled: false
-  directory: ../data/raw
 
 # scripts/replay.sh turns this on
 replay:

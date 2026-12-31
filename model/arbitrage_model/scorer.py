@@ -9,10 +9,11 @@ from fastapi import FastAPI
 from pydantic import BaseModel, Field
 
 from arbitrage_model import features
-from arbitrage_model.train import MODEL, score
+from arbitrage_model.train import CUTOFF, MODEL, score
 
 app = FastAPI()
 model = lgb.Booster(model_file=MODEL)
+cutoff = float(CUTOFF.read_text())
 
 
 class Trade(BaseModel):
@@ -33,6 +34,7 @@ class Loop(BaseModel):
 
 class Score(BaseModel):
     score: float
+    approved: bool
 
 
 @app.post("/score")
@@ -46,4 +48,6 @@ def score_loop(loop: Loop) -> Score:
     # same code as training, so both see the same numbers
     inputs = features.build(loops, trades.assign(loop_id=0))
 
-    return Score(score=score(model, inputs)[0])
+    chance = score(model, inputs)[0]
+
+    return Score(score=chance, approved=chance >= cutoff)

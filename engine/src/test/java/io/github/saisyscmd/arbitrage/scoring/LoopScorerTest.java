@@ -49,7 +49,7 @@ class LoopScorerTest {
   private HttpServer model;
   private volatile String received;
   private volatile int status = 200;
-  private volatile String answer = "{\"score\":0.71}";
+  private volatile String answer = "{\"score\":0.71,\"approved\":true}";
 
   @BeforeEach
   void startModel() throws IOException {
@@ -77,7 +77,7 @@ class LoopScorerTest {
 
   @Test
   void getsTheScoreFromTheModel() {
-    assertThat(score()).contains(0.71);
+    assertThat(score()).contains(new Score(0.71, true));
   }
 
   @Test
@@ -131,7 +131,7 @@ class LoopScorerTest {
     scorer.score(LOOP, FEATURES).join();
     status = 200;
 
-    assertThat(scorer.score(LOOP, FEATURES).join()).contains(0.71);
+    assertThat(scorer.score(LOOP, FEATURES).join()).contains(new Score(0.71, true));
   }
 
   @Test
@@ -149,9 +149,9 @@ class LoopScorerTest {
     assertThat(received).isNull();
   }
 
-  private Optional<Double> score() {
+  private Optional<Score> score() {
 
-    CompletableFuture<Optional<Double>> score = scorer(true).score(LOOP, FEATURES);
+    CompletableFuture<Optional<Score>> score = scorer(true).score(LOOP, FEATURES);
 
     return score.orTimeout(5, TimeUnit.SECONDS).join();
   }

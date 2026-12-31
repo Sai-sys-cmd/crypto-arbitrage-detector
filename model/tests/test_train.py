@@ -4,7 +4,7 @@ import pandas as pd
 import pytest
 
 from arbitrage_model.split import Split
-from arbitrage_model.train import results, score, train
+from arbitrage_model.train import best_half_cutoff, results, score, train
 
 
 @pytest.fixture
@@ -39,6 +39,15 @@ def test_learns_which_loops_survive(inputs, split):
     assert half.precision > 0.95
     assert half.recall > 0.9
     assert tenth.precision == 1
+
+
+def test_cutoff_says_yes_to_half_of_the_validation_loops(inputs, split):
+    model = train(inputs, split)
+    scores = score(model, inputs.loc[split.validation.index])
+
+    approved = (scores >= best_half_cutoff(model, inputs, split)).mean()
+
+    assert approved == pytest.approx(0.5, abs=0.01)
 
 
 def test_never_learns_from_the_test_loops(inputs, split):

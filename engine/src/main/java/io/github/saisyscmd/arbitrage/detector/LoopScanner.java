@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -37,6 +38,7 @@ public class LoopScanner {
   private final LoopScorer scorer;
   private final PaperTrader paperTrader;
   private final LoopStore store;
+  private final ApplicationEventPublisher events;
   private final double tradeSizeUsd;
 
   public LoopScanner(
@@ -49,6 +51,7 @@ public class LoopScanner {
       LoopScorer scorer,
       PaperTrader paperTrader,
       LoopStore store,
+      ApplicationEventPublisher events,
       PricingProperties pricingProperties) {
     this.feeds = feeds;
     this.symbols = feedProperties.symbols();
@@ -59,6 +62,7 @@ public class LoopScanner {
     this.scorer = scorer;
     this.paperTrader = paperTrader;
     this.store = store;
+    this.events = events;
     this.tradeSizeUsd = pricingProperties.tradeSizeUsd();
   }
 
@@ -81,6 +85,7 @@ public class LoopScanner {
     for (PaperTrade trade : paperTrader.finishDue(graph, now)) {
       logResult(trade);
       store.save(trade);
+      events.publishEvent(trade);
     }
   }
 
@@ -120,7 +125,7 @@ public class LoopScanner {
         "Traded {} after {} ms, score {}: {} USD became {} USD before fees, {} USD after",
         trade.found(),
         delay,
-        trade.score().map(score -> String.format("%.2f", score)).orElse("missing"),
+        trade.score().map(score -> String.format("%.2f", score.score())).orElse("missing"),
         dollars(trade.found().profitBeforeFees()),
         dollars(after.profitBeforeFees()),
         dollars(after.profitAfterFees()));

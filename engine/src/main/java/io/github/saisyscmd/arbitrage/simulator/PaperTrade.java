@@ -2,6 +2,7 @@ package io.github.saisyscmd.arbitrage.simulator;
 
 import io.github.saisyscmd.arbitrage.detector.Loop;
 import io.github.saisyscmd.arbitrage.features.TradeFeatures;
+import io.github.saisyscmd.arbitrage.scoring.Score;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -11,7 +12,7 @@ public record PaperTrade(
     Loop found,
     Instant foundAt,
     List<TradeFeatures> features,
-    Optional<Double> score,
+    Optional<Score> score,
     Optional<Loop> afterDelay,
     Instant finishedAt) {
 

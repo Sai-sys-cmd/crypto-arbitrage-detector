@@ -13,7 +13,9 @@ from arbitrage_model.baselines import baselines
 from arbitrage_model.evaluation import Result, evaluate_best, print_table
 from arbitrage_model.split import Split, print_split, split_by_time
 
-MODEL = Path(__file__).parent.parent / "trained" / "survival.txt"
+TRAINED = Path(__file__).parent.parent / "trained"
+MODEL = TRAINED / "survival.txt"
+CUTOFF = TRAINED / "cutoff.txt"
 
 SETTINGS = {
     "objective": "binary",
@@ -50,6 +52,11 @@ def score(model: lgb.Booster, inputs: pd.DataFrame) -> pd.Series:
     return pd.Series(model.predict(inputs), index=inputs.index)
 
 
+# the middle validation score, so the model says yes to about half of the loops
+def best_half_cutoff(model: lgb.Booster, inputs: pd.DataFrame, split: Split) -> float:
+    return score(model, inputs.loc[split.validation.index]).median()
+
+
 def results(model: lgb.Booster, inputs: pd.DataFrame, split: Split) -> list[Result]:
     return evaluate_best(
         "model",
@@ -75,8 +82,10 @@ def main() -> None:
     split = split_by_time(found)
 
     model = train(inputs, split)
-    MODEL.parent.mkdir(exist_ok=True)
+
+    TRAINED.mkdir(exist_ok=True)
     model.save_model(MODEL)
+    CUTOFF.write_text(f"{best_half_cutoff(model, inputs, split)}\n")
 
     print_split(split)
     print()

@@ -3,6 +3,7 @@ package io.github.saisyscmd.arbitrage.storage;
 import io.github.saisyscmd.arbitrage.detector.Loop;
 import io.github.saisyscmd.arbitrage.features.TradeFeatures;
 import io.github.saisyscmd.arbitrage.graph.Edge;
+import io.github.saisyscmd.arbitrage.scoring.Score;
 import io.github.saisyscmd.arbitrage.simulator.PaperTrade;
 import java.time.Instant;
 import java.time.OffsetDateTime;
@@ -55,9 +56,9 @@ public class LoopStore {
     return jdbc.sql(
             """
             insert into loops (source, path, found_at, profit_before_fees, profit_after_fees, finished_at,
-              delayed_profit_before_fees, delayed_profit_after_fees, survived, score)
+              delayed_profit_before_fees, delayed_profit_after_fees, survived, score, approved)
             values (:source, :path, :foundAt, :before, :after, :finishedAt,
-              :delayedBefore, :delayedAfter, :survived, :score)
+              :delayedBefore, :delayedAfter, :survived, :score, :approved)
             returning id
             """)
         .param("source", source)
@@ -69,7 +70,8 @@ public class LoopStore {
         .param("delayedBefore", trade.afterDelay().map(Loop::profitBeforeFees).orElse(null))
         .param("delayedAfter", trade.afterDelay().map(Loop::profitAfterFees).orElse(null))
         .param("survived", trade.survived())
-        .param("score", trade.score().orElse(null))
+        .param("score", trade.score().map(Score::score).orElse(null))
+        .param("approved", trade.score().map(Score::approved).orElse(null))
         .query(Long.class)
         .single();
   }

@@ -37,7 +37,7 @@ public class LoopScorer {
   }
 
   // returns right away and the score shows up later, empty if the model couldn't answer
-  public CompletableFuture<Optional<Double>> score(Loop loop, List<TradeFeatures> features) {
+  public CompletableFuture<Optional<Score>> score(Loop loop, List<TradeFeatures> features) {
 
     if (!properties.enabled()) {
       return CompletableFuture.completedFuture(Optional.empty());
@@ -58,17 +58,17 @@ public class LoopScorer {
         .handle(this::logProblems);
   }
 
-  private double readScore(HttpResponse<String> response) {
+  private Score readScore(HttpResponse<String> response) {
 
     if (response.statusCode() != 200) {
       throw new UncheckedIOException(new IOException("got " + response));
     }
 
-    return json.readValue(response.body(), ScoreResponse.class).score();
+    return json.readValue(response.body(), Score.class);
   }
 
   // only logs when it breaks or comes back, not for every loop
-  private Optional<Double> logProblems(Double score, Throwable error) {
+  private Optional<Score> logProblems(Score score, Throwable error) {
 
     if (error != null && working.getAndSet(false)) {
       log.warn("Can't get scores from the model, saving loops without them: {}", error.toString());
@@ -80,6 +80,4 @@ public class LoopScorer {
 
     return Optional.ofNullable(score);
   }
-
-  private record ScoreResponse(double score) {}
 }

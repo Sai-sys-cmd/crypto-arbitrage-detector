@@ -9,6 +9,7 @@ import io.github.saisyscmd.arbitrage.features.TradeFeatures;
 import io.github.saisyscmd.arbitrage.graph.Edge;
 import io.github.saisyscmd.arbitrage.graph.Node;
 import io.github.saisyscmd.arbitrage.pricing.TradeRate;
+import io.github.saisyscmd.arbitrage.scoring.Score;
 import io.github.saisyscmd.arbitrage.simulator.PaperTrade;
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -37,6 +38,8 @@ class LoopStoreTest {
   private static final Instant FOUND_AT = Instant.parse("2026-12-29T22:00:00.123Z");
   private static final Instant FINISHED_AT = FOUND_AT.plusMillis(310);
 
+  private static final Optional<Score> SCORE = Optional.of(new Score(0.71, true));
+
   private static final Node KRAKEN_USD = new Node("USD", "kraken");
   private static final Node KRAKEN_BTC = new Node("BTC", "kraken");
   private static final Node COINBASE_USD = new Node("USD", "coinbase");
@@ -60,12 +63,7 @@ class LoopStoreTest {
 
     store.save(
         new PaperTrade(
-            loop(50100),
-            FOUND_AT,
-            FEATURES,
-            Optional.of(0.71),
-            Optional.of(loop(50050)),
-            FINISHED_AT));
+            loop(50100), FOUND_AT, FEATURES, SCORE, Optional.of(loop(50050)), FINISHED_AT));
 
     Map<String, Object> row = jdbc.sql("select * from loops").query().singleRow();
 
@@ -75,7 +73,8 @@ class LoopStoreTest {
         .containsEntry("found_at", Timestamp.from(FOUND_AT))
         .containsEntry("finished_at", Timestamp.from(FINISHED_AT))
         .containsEntry("survived", true)
-        .containsEntry("score", 0.71);
+        .containsEntry("score", 0.71)
+        .containsEntry("approved", true);
 
     assertThat((double) row.get("profit_before_fees")).isCloseTo(0.002, within(1e-9));
     assertThat((double) row.get("delayed_profit_before_fees")).isCloseTo(0.001, within(1e-9));
@@ -87,12 +86,7 @@ class LoopStoreTest {
 
     store.save(
         new PaperTrade(
-            loop(50100),
-            FOUND_AT,
-            FEATURES,
-            Optional.of(0.71),
-            Optional.of(loop(50050)),
-            FINISHED_AT));
+            loop(50100), FOUND_AT, FEATURES, SCORE, Optional.of(loop(50050)), FINISHED_AT));
 
     List<String> trades =
         jdbc.sql(
@@ -109,12 +103,7 @@ class LoopStoreTest {
 
     store.save(
         new PaperTrade(
-            loop(50100),
-            FOUND_AT,
-            FEATURES,
-            Optional.of(0.71),
-            Optional.of(loop(50050)),
-            FINISHED_AT));
+            loop(50100), FOUND_AT, FEATURES, SCORE, Optional.of(loop(50050)), FINISHED_AT));
 
     List<Map<String, Object>> rows =
         jdbc.sql("select * from loop_trades order by position").query().listOfRows();
@@ -135,8 +124,7 @@ class LoopStoreTest {
   void leavesTheResultEmptyIfItCouldNotBeFilled() {
 
     store.save(
-        new PaperTrade(
-            loop(50100), FOUND_AT, FEATURES, Optional.of(0.71), Optional.empty(), FINISHED_AT));
+        new PaperTrade(loop(50100), FOUND_AT, FEATURES, SCORE, Optional.empty(), FINISHED_AT));
 
     Map<String, Object> row = jdbc.sql("select * from loops").query().singleRow();
 
@@ -162,12 +150,7 @@ class LoopStoreTest {
 
     PaperTrade trade =
         new PaperTrade(
-            loop(50100),
-            FOUND_AT,
-            FEATURES,
-            Optional.of(0.71),
-            Optional.of(loop(50050)),
-            FINISHED_AT);
+            loop(50100), FOUND_AT, FEATURES, SCORE, Optional.of(loop(50050)), FINISHED_AT);
 
     LoopStore replayStore = new LoopStore(jdbc, "replay");
 
@@ -188,8 +171,7 @@ class LoopStoreTest {
 
     assertThatThrownBy(() ->
             store.save(
-                new PaperTrade(
-                    loop, FOUND_AT, FEATURES, Optional.of(0.71), Optional.empty(), FINISHED_AT)))
+                new PaperTrade(loop, FOUND_AT, FEATURES, SCORE, Optional.empty(), FINISHED_AT)))
         .hasMessageContaining("sold");
 
     assertThat(jdbc.sql("select count(*) from loops").query(Long.class).single()).isZero();

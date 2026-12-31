@@ -150,6 +150,7 @@ class ReplayTest {
             new LoopScorer(new ScoringProperties(false, null, null), new JsonMapper()),
             new PaperTrader(new SimulatorProperties(Duration.ofMillis(300))),
             store,
+            event -> {},
             pricing);
 
     new Replay(
