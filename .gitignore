@@ -12,3 +12,9 @@ bin/
 .settings/
 .vscode/
 .idea/
+
+__pycache__/
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
