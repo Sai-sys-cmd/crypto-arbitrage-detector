@@ -30,3 +30,12 @@ def split_by_time(
         ],
         test=loops[loops["found_at"] >= test_start],
     )
+
+
+def print_split(split: Split) -> None:
+    for name in ("train", "validation", "test"):
+        part = getattr(split, name)
+        first = f"{part['found_at'].min():%b %d %H:%M}"
+        last = f"{part['found_at'].max():%b %d %H:%M}"
+
+        print(f"{name:<12}{len(part):>9,} loops   {first} to {last} UTC")

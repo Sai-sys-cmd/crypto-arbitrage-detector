@@ -7,12 +7,7 @@ from arbitrage_model import features
 @pytest.fixture
 def loops() -> pd.DataFrame:
     return pd.DataFrame(
-        {
-            "found_at": pd.to_datetime(
-                ["2026-12-28 13:59:59", "2026-12-28 14:00:00"], utc=True
-            ),
-            "profit_before_fees": [0.002, 0.001],
-        },
+        {"profit_before_fees": [0.002, 0.001]},
         index=[7, 3],
     )
 
@@ -52,7 +47,6 @@ def test_adds_up_the_trades_of_each_loop(loops, trades):
     assert row["newest_price_ms"] == 0
     assert row["oldest_price_ms"] == 5000
     assert row["biggest_move"] == 0.002
-    assert row["hour"] == 13
 
 
 def test_moves_in_opposite_directions_cancel_out(loops, trades):

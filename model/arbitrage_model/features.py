@@ -23,6 +23,5 @@ def build(loops: pd.DataFrame, trades: pd.DataFrame) -> pd.DataFrame:
     ).reindex(loops.index)
 
     features.insert(0, "gap", loops["profit_before_fees"])
-    features["hour"] = loops["found_at"].dt.hour
 
     return features

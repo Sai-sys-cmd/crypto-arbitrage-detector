@@ -6,7 +6,14 @@ from arbitrage_model.split import Split
 
 
 def loops(gaps: list[float], survived: list[bool]) -> pd.DataFrame:
-    return pd.DataFrame({"profit_before_fees": gaps, "survived": survived})
+    return pd.DataFrame(
+        {
+            "profit_before_fees": gaps,
+            "survived": survived,
+            "delayed_profit_before_fees": [0.001 if s else -0.001 for s in survived],
+            "delayed_profit_after_fees": [-0.01 for _ in survived],
+        }
+    )
 
 
 @pytest.fixture
@@ -19,7 +26,7 @@ def split() -> Split:
 
 
 def test_taking_every_loop_gives_the_base_rate(split):
-    every_loop, _ = baselines(split)
+    every_loop, _, _ = baselines(split)
 
     assert every_loop.picked == 4
     assert every_loop.precision == 0.5
@@ -27,10 +34,21 @@ def test_taking_every_loop_gives_the_base_rate(split):
     assert every_loop.pr_auc == 0.5
 
 
-def test_gap_cutoff_comes_from_the_validation_loops(split):
-    _, big_gaps = baselines(split)
+def test_gap_cutoffs_come_from_the_validation_loops(split):
+    _, half, tenth = baselines(split)
 
     # 0.2 is the middle of the validation gaps, so it picks 0.2 and 0.9
-    assert big_gaps.picked == 2
-    assert big_gaps.precision == 0.5
-    assert big_gaps.recall == 0.5
+    assert half.picked == 2
+    assert half.precision == 0.5
+    assert half.recall == 0.5
+
+    assert tenth.picked == 1
+    assert tenth.precision == 1
+
+
+def test_averages_the_profit_of_the_picked_loops(split):
+    every_loop, _, tenth = baselines(split)
+
+    assert every_loop.before_fees == pytest.approx(0)
+    assert tenth.before_fees == pytest.approx(1)
+    assert tenth.after_fees == pytest.approx(-10)
