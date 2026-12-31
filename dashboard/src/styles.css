@@ -1,0 +1,99 @@
+:root {
+  --text: #eef3ff;
+  --quiet: #8c9bbd;
+  --survived: #ffc857;
+  --gone: #ff4f6d;
+
+  color: var(--text);
+  background: #000;
+  font-family: "Archivo Variable", sans-serif;
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+main {
+  position: relative;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+header {
+  position: absolute;
+  top: 1.75rem;
+  left: 2rem;
+  max-width: 21rem;
+}
+
+h1 {
+  font-size: 1.5rem;
+  font-stretch: 112%;
+  font-weight: 650;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+
+header p {
+  margin-top: 0.6rem;
+  color: var(--quiet);
+  font-size: 0.875rem;
+}
+
+.caption {
+  position: absolute;
+  bottom: 1.75rem;
+  left: 2rem;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* on a phone the text goes above and below the graph */
+@media (max-aspect-ratio: 1) {
+  main {
+    display: grid;
+    grid-template-rows: auto 1fr 11rem;
+    padding: 1.25rem;
+  }
+
+  header,
+  canvas,
+  .caption {
+    position: static;
+  }
+
+  header {
+    order: -1;
+  }
+
+  canvas {
+    min-height: 0;
+  }
+
+  .caption {
+    align-self: end;
+  }
+}
+
+.caption ol {
+  padding: 0;
+  list-style: none;
+}
+
+.survived {
+  color: var(--survived);
+}
+
+.gone {
+  color: var(--gone);
+}
