@@ -14,7 +14,8 @@ public record PaperTrade(
     List<TradeFeatures> features,
     Optional<Score> score,
     Optional<Loop> afterDelay,
-    Instant finishedAt) {
+    Instant finishedAt,
+    List<DelayedLoop> otherDelays) {
 
   public boolean survived() {
     return afterDelay.isPresent() && afterDelay.get().profitBeforeFees() > 0;

@@ -48,7 +48,7 @@ class LoopHistoryTest {
 
   @BeforeEach
   void clearTables() {
-    jdbc.sql("truncate loops, loop_trades").update();
+    jdbc.sql("truncate loops, loop_trades, loop_delays").update();
   }
 
   @Test
@@ -85,7 +85,8 @@ class LoopHistoryTest {
             features(),
             Optional.empty(),
             Optional.empty(),
-            NOON.plusMillis(300));
+            NOON.plusMillis(300),
+            List.of());
 
     store.save(trade);
 
@@ -134,7 +135,8 @@ class LoopHistoryTest {
             features(),
             score,
             Optional.of(loop(rate)),
-            foundAt.plusMillis(300));
+            foundAt.plusMillis(300),
+            List.of());
 
     store.save(trade);
 

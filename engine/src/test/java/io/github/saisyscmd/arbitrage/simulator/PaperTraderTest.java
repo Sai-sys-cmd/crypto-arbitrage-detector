@@ -28,7 +28,7 @@ class PaperTraderTest {
   private static final Node COINBASE_BTC = new Node("BTC", "coinbase");
 
   private final PaperTrader trader =
-      new PaperTrader(new SimulatorProperties(Duration.ofMillis(300)));
+      new PaperTrader(new SimulatorProperties(Duration.ofMillis(300), List.of()));
 
   @Test
   void waitsForTheDelay() {
@@ -117,6 +117,54 @@ class PaperTraderTest {
 
     assertThat(trade.score()).isEmpty();
     assertThat(trade.survived()).isTrue();
+  }
+
+  @Test
+  void alsoPricesTheLoopAfterTheOtherDelays() {
+
+    PaperTrader slowAndFast =
+        new PaperTrader(
+            new SimulatorProperties(
+                Duration.ofMillis(300), List.of(Duration.ofSeconds(1), Duration.ofMillis(50))));
+
+    slowAndFast.start(loop(50000, 50100), List.of(), NO_SCORE, START);
+
+    assertThat(slowAndFast.finishDue(graph(50000, 50075), START.plusMillis(60))).isEmpty();
+    assertThat(slowAndFast.finishDue(graph(50000, 50050), START.plusMillis(310))).isEmpty();
+
+    PaperTrade trade =
+        slowAndFast.finishDue(graph(50000, 49950), START.plusMillis(1010)).getFirst();
+
+    // the normal result is still the one after 300 ms
+    assertThat(trade.afterDelay().orElseThrow().profitBeforeFees()).isCloseTo(0.001, within(1e-9));
+    assertThat(trade.finishedAt()).isEqualTo(START.plusMillis(310));
+
+    DelayedLoop fast = trade.otherDelays().getFirst();
+    DelayedLoop slow = trade.otherDelays().getLast();
+
+    assertThat(trade.otherDelays()).hasSize(2);
+    assertThat(fast.delay()).isEqualTo(Duration.ofMillis(50));
+    assertThat(fast.pricedAt()).isEqualTo(START.plusMillis(60));
+    assertThat(fast.loop().orElseThrow().profitBeforeFees()).isCloseTo(0.0015, within(1e-9));
+    assertThat(slow.delay()).isEqualTo(Duration.ofSeconds(1));
+    assertThat(slow.loop().orElseThrow().profitBeforeFees()).isCloseTo(-0.001, within(1e-9));
+  }
+
+  @Test
+  void ignoresAScoreThatOnlyArrivesDuringALongerDelay() {
+
+    PaperTrader slow =
+        new PaperTrader(
+            new SimulatorProperties(Duration.ofMillis(300), List.of(Duration.ofSeconds(1))));
+
+    CompletableFuture<Optional<Score>> score = new CompletableFuture<>();
+    slow.start(loop(50000, 50100), List.of(), score, START);
+    slow.finishDue(graph(50000, 50100), START.plusMillis(300));
+    score.complete(Optional.of(new Score(0.71, true)));
+
+    PaperTrade trade = slow.finishDue(graph(50000, 50100), START.plusSeconds(1)).getFirst();
+
+    assertThat(trade.score()).isEmpty();
   }
 
   private static Loop loop(double buyPrice, double sellPrice) {

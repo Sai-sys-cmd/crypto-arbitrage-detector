@@ -12,6 +12,10 @@ detector:
 scoring:
   enabled: false
 
+# what being faster or slower would change, next to the normal 300 ms
+simulator:
+  other-delays: 50ms, 100ms, 1s
+
 storage:
   source: replay
 

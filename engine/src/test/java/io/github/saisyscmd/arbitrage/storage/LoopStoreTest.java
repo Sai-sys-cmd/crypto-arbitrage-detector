@@ -10,8 +10,10 @@ import io.github.saisyscmd.arbitrage.graph.Edge;
 import io.github.saisyscmd.arbitrage.graph.Node;
 import io.github.saisyscmd.arbitrage.pricing.TradeRate;
 import io.github.saisyscmd.arbitrage.scoring.Score;
+import io.github.saisyscmd.arbitrage.simulator.DelayedLoop;
 import io.github.saisyscmd.arbitrage.simulator.PaperTrade;
 import java.sql.Timestamp;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -55,7 +57,7 @@ class LoopStoreTest {
 
   @BeforeEach
   void clearTables() {
-    jdbc.sql("truncate loops, loop_trades").update();
+    jdbc.sql("truncate loops, loop_trades, loop_delays").update();
   }
 
   @Test
@@ -63,7 +65,13 @@ class LoopStoreTest {
 
     store.save(
         new PaperTrade(
-            loop(50100), FOUND_AT, FEATURES, SCORE, Optional.of(loop(50050)), FINISHED_AT));
+            loop(50100),
+            FOUND_AT,
+            FEATURES,
+            SCORE,
+            Optional.of(loop(50050)),
+            FINISHED_AT,
+            List.of()));
 
     Map<String, Object> row = jdbc.sql("select * from loops").query().singleRow();
 
@@ -86,7 +94,13 @@ class LoopStoreTest {
 
     store.save(
         new PaperTrade(
-            loop(50100), FOUND_AT, FEATURES, SCORE, Optional.of(loop(50050)), FINISHED_AT));
+            loop(50100),
+            FOUND_AT,
+            FEATURES,
+            SCORE,
+            Optional.of(loop(50050)),
+            FINISHED_AT,
+            List.of()));
 
     List<String> trades =
         jdbc.sql(
@@ -103,7 +117,13 @@ class LoopStoreTest {
 
     store.save(
         new PaperTrade(
-            loop(50100), FOUND_AT, FEATURES, SCORE, Optional.of(loop(50050)), FINISHED_AT));
+            loop(50100),
+            FOUND_AT,
+            FEATURES,
+            SCORE,
+            Optional.of(loop(50050)),
+            FINISHED_AT,
+            List.of()));
 
     List<Map<String, Object>> rows =
         jdbc.sql("select * from loop_trades order by position").query().listOfRows();
@@ -124,7 +144,8 @@ class LoopStoreTest {
   void leavesTheResultEmptyIfItCouldNotBeFilled() {
 
     store.save(
-        new PaperTrade(loop(50100), FOUND_AT, FEATURES, SCORE, Optional.empty(), FINISHED_AT));
+        new PaperTrade(
+            loop(50100), FOUND_AT, FEATURES, SCORE, Optional.empty(), FINISHED_AT, List.of()));
 
     Map<String, Object> row = jdbc.sql("select * from loops").query().singleRow();
 
@@ -139,18 +160,66 @@ class LoopStoreTest {
 
     store.save(
         new PaperTrade(
-            loop(50100), FOUND_AT, FEATURES, Optional.empty(), Optional.empty(), FINISHED_AT));
+            loop(50100),
+            FOUND_AT,
+            FEATURES,
+            Optional.empty(),
+            Optional.empty(),
+            FINISHED_AT,
+            List.of()));
 
     assertThat(jdbc.sql("select score from loops").query().singleRow())
         .containsEntry("score", null);
   }
 
   @Test
+  void savesTheOtherDelays() {
+
+    DelayedLoop fast =
+        new DelayedLoop(Duration.ofMillis(50), FOUND_AT.plusMillis(62), Optional.of(loop(50075)));
+
+    DelayedLoop slow =
+        new DelayedLoop(Duration.ofSeconds(1), FOUND_AT.plusMillis(1010), Optional.empty());
+
+    store.save(
+        new PaperTrade(
+            loop(50100),
+            FOUND_AT,
+            FEATURES,
+            SCORE,
+            Optional.of(loop(50050)),
+            FINISHED_AT,
+            List.of(fast, slow)));
+
+    List<Map<String, Object>> rows =
+        jdbc.sql("select * from loop_delays order by delay_ms").query().listOfRows();
+
+    assertThat(rows).hasSize(2);
+    assertThat(rows.getFirst()).containsEntry("delay_ms", 50).containsEntry("waited_ms", 62);
+    assertThat((double) rows.getFirst().get("profit_before_fees")).isCloseTo(0.0015, within(1e-9));
+    assertThat((double) rows.getFirst().get("profit_after_fees")).isNegative();
+
+    assertThat(rows.getLast())
+        .containsEntry("delay_ms", 1000)
+        .containsEntry("profit_before_fees", null)
+        .containsEntry("profit_after_fees", null);
+  }
+
+  @Test
   void onlyDeletesItsOwnSource() {
+
+    DelayedLoop delayed =
+        new DelayedLoop(Duration.ofMillis(50), FINISHED_AT, Optional.of(loop(50050)));
 
     PaperTrade trade =
         new PaperTrade(
-            loop(50100), FOUND_AT, FEATURES, SCORE, Optional.of(loop(50050)), FINISHED_AT);
+            loop(50100),
+            FOUND_AT,
+            FEATURES,
+            SCORE,
+            Optional.of(loop(50050)),
+            FINISHED_AT,
+            List.of(delayed));
 
     LoopStore replayStore = new LoopStore(jdbc, "replay");
 
@@ -160,6 +229,8 @@ class LoopStoreTest {
 
     assertThat(jdbc.sql("select source from loops").query(String.class).list())
         .containsExactly("live");
+
+    assertThat(jdbc.sql("select count(*) from loop_delays").query(Long.class).single()).isOne();
   }
 
   @Test
@@ -171,7 +242,8 @@ class LoopStoreTest {
 
     assertThatThrownBy(() ->
             store.save(
-                new PaperTrade(loop, FOUND_AT, FEATURES, SCORE, Optional.empty(), FINISHED_AT)))
+                new PaperTrade(
+                    loop, FOUND_AT, FEATURES, SCORE, Optional.empty(), FINISHED_AT, List.of())))
         .hasMessageContaining("sold");
 
     assertThat(jdbc.sql("select count(*) from loops").query(Long.class).single()).isZero();

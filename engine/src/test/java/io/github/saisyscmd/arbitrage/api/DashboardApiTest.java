@@ -198,6 +198,7 @@ class DashboardApiTest {
         List.of(),
         Optional.of(new Score(0.71, true)),
         Optional.empty(),
-        foundAt.plusMillis(300));
+        foundAt.plusMillis(300),
+        List.of());
   }
 }

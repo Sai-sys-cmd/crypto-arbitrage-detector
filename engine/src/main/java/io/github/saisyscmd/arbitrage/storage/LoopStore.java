@@ -4,7 +4,9 @@ import io.github.saisyscmd.arbitrage.detector.Loop;
 import io.github.saisyscmd.arbitrage.features.TradeFeatures;
 import io.github.saisyscmd.arbitrage.graph.Edge;
 import io.github.saisyscmd.arbitrage.scoring.Score;
+import io.github.saisyscmd.arbitrage.simulator.DelayedLoop;
 import io.github.saisyscmd.arbitrage.simulator.PaperTrade;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -35,16 +37,23 @@ public class LoopStore {
     for (int position = 0; position < trades.size(); position++) {
       insertTrade(id, position, trades.get(position), trade.features().get(position));
     }
+
+    for (DelayedLoop delayed : trade.otherDelays()) {
+      insertDelay(id, trade.foundAt(), delayed);
+    }
   }
 
   // so replaying twice doesn't save everything twice
   @Transactional
   public void deleteSource() {
 
-    jdbc.sql(
-            "delete from loop_trades where loop_id in (select id from loops where source = :source)")
-        .param("source", source)
-        .update();
+    for (String table : List.of("loop_delays", "loop_trades")) {
+      jdbc.sql(
+              "delete from %s where loop_id in (select id from loops where source = :source)"
+                  .formatted(table))
+          .param("source", source)
+          .update();
+    }
 
     jdbc.sql("delete from loops where source = :source").param("source", source).update();
   }
@@ -99,6 +108,20 @@ public class LoopStore {
         .param("volatility", features.volatility().orElse(null))
         .param("priceAge", features.priceAgeMillis())
         .param("recentMove", features.recentMove())
+        .update();
+  }
+
+  private void insertDelay(long loopId, Instant foundAt, DelayedLoop delayed) {
+    jdbc.sql(
+            """
+            insert into loop_delays (loop_id, delay_ms, waited_ms, profit_before_fees, profit_after_fees)
+            values (:loopId, :delay, :waited, :beforeFees, :afterFees)
+            """)
+        .param("loopId", loopId)
+        .param("delay", delayed.delay().toMillis())
+        .param("waited", Duration.between(foundAt, delayed.pricedAt()).toMillis())
+        .param("beforeFees", delayed.loop().map(Loop::profitBeforeFees).orElse(null))
+        .param("afterFees", delayed.loop().map(Loop::profitAfterFees).orElse(null))
         .update();
   }
 

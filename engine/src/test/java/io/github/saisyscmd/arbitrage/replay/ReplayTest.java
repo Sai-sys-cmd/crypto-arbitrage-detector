@@ -8,6 +8,7 @@ import static org.mockito.Mockito.mock;
 
 import io.github.saisyscmd.arbitrage.coinbase.CoinbaseFeed;
 import io.github.saisyscmd.arbitrage.detector.DetectorProperties;
+import io.github.saisyscmd.arbitrage.detector.Loop;
 import io.github.saisyscmd.arbitrage.detector.LoopDetector;
 import io.github.saisyscmd.arbitrage.detector.LoopFinder;
 import io.github.saisyscmd.arbitrage.detector.LoopScanner;
@@ -65,10 +66,12 @@ class ReplayTest {
   @Test
   void findsTheLoopAndTradesItAfterTheDelay() throws Exception {
 
+    heartbeats(40, 190);
+
     // the price drops halfway through the delay
     book(200, "update", "BTC-USDT", "50050", "50110");
     remove(200, "BTC-USDT", "50100");
-    heartbeats(250, 1000);
+    heartbeats(250, 1500);
 
     PaperTrade trade = replay(null).getFirst();
 
@@ -79,12 +82,20 @@ class ReplayTest {
 
     assertThat(Duration.between(trade.foundAt(), trade.finishedAt()))
         .isBetween(Duration.ofMillis(300), Duration.ofMillis(410));
+
+    List<Loop> otherDelays =
+        trade.otherDelays().stream().map(delayed -> delayed.loop().orElseThrow()).toList();
+
+    // after 50 ms the price hasn't dropped yet
+    assertThat(otherDelays).hasSize(2);
+    assertThat(otherDelays.getFirst().profitBeforeFees()).isCloseTo(0.002, within(1e-9));
+    assertThat(otherDelays.getLast().profitBeforeFees()).isCloseTo(0.001, within(1e-9));
   }
 
   @Test
   void givesTheSameResultEveryTime() throws Exception {
 
-    heartbeats(50, 1000);
+    heartbeats(50, 1500);
 
     assertThat(replay(null)).hasSize(1).isEqualTo(replay(null));
   }
@@ -97,7 +108,7 @@ class ReplayTest {
 
     nextSequence = 0;
     recorder.connected("coinbase", START.plusMillis(300));
-    heartbeats(310, 1000);
+    heartbeats(310, 1500);
 
     assertThat(replay(null)).hasSize(1).allSatisfy(t -> assertThat(t.afterDelay()).isEmpty());
   }
@@ -148,7 +159,9 @@ class ReplayTest {
             history,
             new FeatureBuilder(history),
             new LoopScorer(new ScoringProperties(false, null, null), new JsonMapper()),
-            new PaperTrader(new SimulatorProperties(Duration.ofMillis(300))),
+            new PaperTrader(
+                new SimulatorProperties(
+                    Duration.ofMillis(300), List.of(Duration.ofMillis(50), Duration.ofSeconds(1)))),
             store,
             event -> {},
             pricing);
