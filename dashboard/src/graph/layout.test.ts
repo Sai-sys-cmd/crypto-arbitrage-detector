@@ -39,7 +39,7 @@ test("puts every dot somewhere on the screen, not on top of each other", () => {
   const points = [...arrange(graph).values()];
 
   for (const [i, a] of points.entries()) {
-    expect(Math.abs(a.x)).toBeLessThanOrEqual(2.11);
+    expect(Math.abs(a.x)).toBeLessThanOrEqual(2.21);
     expect(Math.abs(a.y)).toBeLessThanOrEqual(1.01);
 
     for (const b of points.slice(i + 1)) {

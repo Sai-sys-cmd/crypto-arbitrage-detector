@@ -1,6 +1,7 @@
 :root {
   --text: #eef3ff;
   --quiet: #8c9bbd;
+  --faint: #1c2740;
   --survived: #ffc857;
   --gone: #ff4f6d;
 
@@ -17,9 +18,15 @@
 }
 
 main {
-  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 27rem;
   height: 100dvh;
   overflow: hidden;
+}
+
+/* the graph and the text on top of it */
+.graph {
+  position: relative;
 }
 
 canvas {
@@ -33,7 +40,7 @@ header {
   position: absolute;
   top: 1.75rem;
   left: 2rem;
-  max-width: 21rem;
+  max-width: 23rem;
 }
 
 h1 {
@@ -50,44 +57,199 @@ header p {
   font-size: 0.875rem;
 }
 
-.caption {
+.stats {
   position: absolute;
-  bottom: 1.75rem;
+  bottom: 1.5rem;
   left: 2rem;
+  padding: 0;
+  color: var(--quiet);
   font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  list-style: none;
+}
+
+.stats b {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* profit and loops on the right */
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 1.75rem;
+  min-height: 0;
+  padding: 1.75rem 2rem 0 0;
+  font-size: 0.8125rem;
   font-variant-numeric: tabular-nums;
 }
 
-/* on a phone the text goes above and below the graph */
-@media (max-aspect-ratio: 1) {
-  main {
-    display: grid;
-    grid-template-rows: auto 1fr 11rem;
-    padding: 1.25rem;
-  }
-
-  header,
-  canvas,
-  .caption {
-    position: static;
-  }
-
-  header {
-    order: -1;
-  }
-
-  canvas {
-    min-height: 0;
-  }
-
-  .caption {
-    align-self: end;
-  }
+h2 {
+  font-size: 1rem;
+  font-weight: 600;
 }
 
-.caption ol {
-  padding: 0;
-  list-style: none;
+.note,
+.axis,
+thead th {
+  color: var(--quiet);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th {
+  font-weight: 400;
+}
+
+th,
+td {
+  padding: 0.25rem 0 0.25rem 0.75rem;
+  text-align: right;
+  white-space: nowrap;
+}
+
+th:first-child,
+td:first-child {
+  padding-left: 0;
+  text-align: left;
+}
+
+thead th {
+  line-height: 1.2;
+  vertical-align: bottom;
+  white-space: normal;
+}
+
+.chart {
+  margin: 1rem 0 0.5rem;
+  padding-left: 3.75rem;
+}
+
+.plot {
+  position: relative;
+  height: 7.5rem;
+}
+
+.chart svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.chart line,
+polyline {
+  fill: none;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.grid {
+  stroke: var(--faint);
+}
+
+.zero,
+.pointer {
+  stroke: #3a4b73;
+}
+
+polyline {
+  stroke-linejoin: round;
+}
+
+polyline.every {
+  stroke: var(--quiet);
+  stroke-width: 1.5;
+}
+
+polyline.approved {
+  stroke: var(--text);
+  stroke-width: 2.5;
+}
+
+.tick {
+  position: absolute;
+  left: -3.75rem;
+  color: var(--quiet);
+  font-size: 0.75rem;
+  line-height: 1;
+  transform: translateY(-50%);
+}
+
+.axis {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0.35rem;
+  font-size: 0.75rem;
+}
+
+/* the little line in front of the name is the legend */
+.totals tbody th::before {
+  display: inline-block;
+  width: 0.9rem;
+  margin-right: 0.5rem;
+  border-top: 2px solid var(--quiet);
+  vertical-align: middle;
+  content: "";
+}
+
+.totals .approved th::before {
+  border-top: 3px solid var(--text);
+}
+
+.loops {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.scroll {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin-top: 0.35rem;
+  padding-bottom: 2.5rem;
+  overflow-y: auto;
+  scrollbar-color: var(--faint) transparent;
+  scrollbar-width: thin;
+  mask-image: linear-gradient(#000 calc(100% - 3rem), transparent);
+}
+
+.scroll thead th {
+  position: sticky;
+  top: 0;
+  background: #000;
+}
+
+.scroll th:not(:first-child) {
+  width: 3.6rem;
+}
+
+.scroll td:first-child {
+  white-space: normal;
+}
+
+.scroll tbody tr:hover {
+  background: #0e1526;
+}
+
+.step {
+  display: inline-block;
+}
+
+.trade {
+  display: inline-block;
+  width: 0.65rem;
+  height: 2px;
+  margin: 0 0.2rem;
+  vertical-align: middle;
+}
+
+.skipped {
+  color: var(--quiet);
 }
 
 .survived {
@@ -96,4 +258,51 @@ header p {
 
 .gone {
   color: var(--gone);
+}
+
+/* only for screen readers */
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* not enough room side by side, so everything goes under each other */
+@media (max-width: 68rem), (max-aspect-ratio: 1) {
+  main {
+    display: block;
+    height: auto;
+    padding: 1.25rem;
+    overflow: visible;
+  }
+
+  header,
+  canvas,
+  .stats {
+    position: static;
+  }
+
+  .graph {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  header {
+    order: -1;
+  }
+
+  canvas {
+    height: 34rem;
+  }
+
+  .panel {
+    padding: 2rem 0 0;
+  }
+
+  .scroll {
+    max-height: 30rem;
+  }
 }

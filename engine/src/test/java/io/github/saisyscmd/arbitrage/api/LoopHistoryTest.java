@@ -103,10 +103,10 @@ class LoopHistoryTest {
 
     assertThat(points).extracting(ProfitPoint::minute).containsExactly(NOON, NOON.plusSeconds(60));
 
-    assertTotal(points.getFirst().everyLoop(), 2, 0.001);
-    assertTotal(points.getFirst().approved(), 1, 0.002);
-    assertTotal(points.getLast().everyLoop(), 3, 0.004);
-    assertTotal(points.getLast().approved(), 2, 0.005);
+    assertTotal(points.getFirst().everyLoop(), 2, 1, 0.001);
+    assertTotal(points.getFirst().approved(), 1, 1, 0.002);
+    assertTotal(points.getLast().everyLoop(), 3, 2, 0.004);
+    assertTotal(points.getLast().approved(), 2, 2, 0.005);
   }
 
   @Test
@@ -118,8 +118,9 @@ class LoopHistoryTest {
     assertThat(history.profitSince(NOON)).isEmpty();
   }
 
-  private static void assertTotal(Total total, long loops, double beforeFees) {
+  private static void assertTotal(Total total, long loops, long survived, double beforeFees) {
     assertThat(total.loops()).isEqualTo(loops);
+    assertThat(total.survived()).isEqualTo(survived);
     assertThat(total.beforeFees()).isCloseTo(beforeFees, within(1e-9));
     assertThat(total.afterFees()).isLessThan(beforeFees);
   }

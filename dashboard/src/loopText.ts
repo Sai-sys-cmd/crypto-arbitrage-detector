@@ -1,3 +1,4 @@
+import type { Loop } from "./engine";
 import { currencyOf, exchangeOf } from "./graph/buildGraph";
 
 export type Trade = { from: string; to: string; exchange: string };
@@ -21,14 +22,34 @@ export function tradesIn(path: string[]): Trade[] {
   return trades;
 }
 
+// the same loop can't be found twice in the same millisecond
+export function loopKey(loop: Loop): string {
+  return `${Date.parse(loop.foundAt)} ${loop.path.join(" ")}`;
+}
+
 // what a profit of 0.002 means if you trade $1,000
 export function dollarsPerThousand(profit: number): string {
-  const dollars = Math.abs(profit * 1000);
-  const sign = profit < 0 ? "-" : "";
+  return dollars(profit * 1000);
+}
 
-  if (dollars > 0 && dollars < 0.01) {
+export function dollars(amount: number): string {
+  const size = Math.abs(amount);
+  const sign = amount < 0 ? "-" : "";
+
+  if (size > 0 && size < 0.01) {
     return `${sign}<$0.01`;
   }
 
-  return `${sign}$${dollars.toFixed(2)}`;
+  const decimals = size < 1000 ? 2 : 0;
+
+  const digits = size.toLocaleString("en-US", {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  });
+
+  return `${sign}$${digits}`;
+}
+
+export function percent(share: number): string {
+  return `${Math.round(share * 100)}%`;
 }

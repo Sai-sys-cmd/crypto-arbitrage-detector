@@ -10,7 +10,13 @@ import {
 import { type Point, arrange, sideOf } from "./layout";
 
 type Projected = { x: number; y: number; size: number };
-type LitLoop = { path: string[]; color: string; startedAt: number };
+type Scale = { long: number; short: number };
+type LitLoop = {
+  path: string[];
+  color: string;
+  startedAt: number;
+  fadesAt: number;
+};
 
 export const SURVIVED_COLOR = "#ffc857";
 export const GONE_COLOR = "#ff4f6d";
@@ -37,6 +43,7 @@ export class GraphScene {
   private readonly resizeObserver: ResizeObserver;
   private readonly calm = matchMedia("(prefers-reduced-motion: reduce)");
   private loops: LitLoop[] = [];
+  private held: LitLoop | undefined;
   private frame = 0;
   private width = 0;
   private height = 0;
@@ -77,7 +84,22 @@ export class GraphScene {
       path,
       color: survived ? SURVIVED_COLOR : GONE_COLOR,
       startedAt: now,
+      fadesAt: now + path.length * TRADE_STEP + HOLD,
     });
+  }
+
+  // keeps one loop lit and hides the others until it's let go
+  hold(path: string[], survived: boolean): void {
+    this.held = {
+      path,
+      color: survived ? SURVIVED_COLOR : GONE_COLOR,
+      startedAt: performance.now(),
+      fadesAt: Infinity,
+    };
+  }
+
+  letGo(): void {
+    this.held = undefined;
   }
 
   stop(): void {
@@ -99,8 +121,9 @@ export class GraphScene {
     this.frame = requestAnimationFrame(this.draw);
     this.loops = this.loops.filter((loop) => brightness(loop, now) > 0);
 
+    const loops = this.held ? [this.held] : this.loops;
     const projected = this.project(this.calm.matches ? 0 : now);
-    const lit = this.litDots(now);
+    const lit = litDots(loops, now);
 
     this.context.globalCompositeOperation = "source-over";
     this.context.clearRect(0, 0, this.width, this.height);
@@ -108,7 +131,7 @@ export class GraphScene {
     // overlapping lights add up
     this.context.globalCompositeOperation = "lighter";
     this.graph.lines.forEach((line) => this.drawLine(line, projected, now));
-    this.loops.forEach((loop) => this.drawLoop(loop, projected, now));
+    loops.forEach((loop) => this.drawLoop(loop, projected, now));
     this.graph.dots.forEach((dot) => this.drawDot(dot, projected, lit, now));
 
     this.context.globalCompositeOperation = "source-over";
@@ -136,8 +159,8 @@ export class GraphScene {
       const depth = turnedZ * Math.cos(tilt) + y * Math.sin(tilt);
 
       const size = 6 / (6 - depth);
-      const across = turnedX * size * scale;
-      const down = tiltedY * size * scale;
+      const across = turnedX * size * scale.long;
+      const down = tiltedY * size * scale.short;
 
       projected.set(dot.id, {
         x: this.width / 2 + (isWide ? across : down),
@@ -156,14 +179,19 @@ export class GraphScene {
 
   // a bit lower on a wide screen, the title is at the top
   private middle(): number {
-    return this.height * (this.isWide() ? 0.52 : 0.5);
+    return this.height * (this.isWide() ? 0.54 : 0.5);
   }
 
-  private scale(): number {
+  // as big as fits, the dots furthest out swing to 2.3 and need room for a name
+  private scale(): Scale {
     const long = Math.max(this.width, this.height);
     const short = Math.min(this.width, this.height);
+    const longScale = Math.max(0, long / 2 - 55) / 2.3;
 
-    return Math.min(long / 4.8, short / 2.9);
+    return {
+      long: longScale,
+      short: Math.min(1.35 * longScale, short / 3.3),
+    };
   }
 
   private drawLine(
@@ -278,7 +306,8 @@ export class GraphScene {
 
   private drawExchangeNames(): void {
     const exchanges = new Set(this.graph.dots.map((dot) => dot.exchange));
-    const fontSize = Math.max(18, this.scale() * 0.11);
+    const scale = this.scale();
+    const fontSize = Math.max(18, scale.long * 0.115);
 
     this.context.font = `650 ${fontSize}px ${FONT}`;
     this.context.globalAlpha = 1;
@@ -286,17 +315,17 @@ export class GraphScene {
     for (const exchange of exchanges) {
       const { name, color } = exchangeInfo(exchange);
       const side = sideOf(exchange, this.graph);
-      const x = this.width / 2 + side * 0.7 * this.scale();
-      const y = 1.2 * this.scale();
 
       this.context.fillStyle = color;
 
       if (this.isWide()) {
+        const x = this.width / 2 + side * 0.6 * scale.long;
+
         this.context.textAlign = "center";
-        this.context.fillText(name, x, this.middle() + y);
+        this.context.fillText(name, x, this.middle() + 1.28 * scale.short);
       } else {
         this.context.textAlign = "left";
-        this.context.fillText(name, 0, this.middle() + side * 1.7 * y);
+        this.context.fillText(name, 0, this.middle() + side * 2 * scale.long);
       }
     }
   }
@@ -361,20 +390,6 @@ export class GraphScene {
     return glow;
   }
 
-  private litDots(now: number): Map<string, LitLoop> {
-    const lit = new Map<string, LitLoop>();
-
-    for (const loop of this.loops) {
-      for (const [i, id] of loop.path.entries()) {
-        if (now - loop.startedAt >= i * TRADE_STEP) {
-          lit.set(id, loop);
-        }
-      }
-    }
-
-    return lit;
-  }
-
   // 1 right after an update, then quickly back to 0
   private flash(id: string, now: number): number {
     const updatedAt = this.updatedAt.get(id);
@@ -394,9 +409,20 @@ function tradesWith(id: string, graph: Graph): string[] {
     .map((line) => (line.from === id ? line.to : line.from));
 }
 
-function brightness(loop: LitLoop, now: number): number {
-  const fadeStart = loop.path.length * TRADE_STEP + HOLD;
-  const fading = (now - loop.startedAt - fadeStart) / FADE;
+function litDots(loops: LitLoop[], now: number): Map<string, LitLoop> {
+  const lit = new Map<string, LitLoop>();
 
-  return Math.max(0, Math.min(1, 1 - fading));
+  for (const loop of loops) {
+    for (const [i, id] of loop.path.entries()) {
+      if (now - loop.startedAt >= i * TRADE_STEP) {
+        lit.set(id, loop);
+      }
+    }
+  }
+
+  return lit;
+}
+
+function brightness(loop: LitLoop, now: number): number {
+  return Math.max(0, Math.min(1, 1 - (now - loop.fadesAt) / FADE));
 }

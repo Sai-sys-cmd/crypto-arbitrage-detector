@@ -43,9 +43,11 @@ class LoopHistory {
             with minutes as (
               select date_trunc('minute', found_at) as minute,
                 count(*) as loops,
+                count(*) filter (where survived) as survived,
                 coalesce(sum(delayed_profit_before_fees), 0) as before_fees,
                 coalesce(sum(delayed_profit_after_fees), 0) as after_fees,
                 count(*) filter (where approved) as approved_loops,
+                count(*) filter (where approved and survived) as approved_survived,
                 coalesce(sum(delayed_profit_before_fees) filter (where approved), 0)
                   as approved_before_fees,
                 coalesce(sum(delayed_profit_after_fees) filter (where approved), 0)
@@ -56,9 +58,11 @@ class LoopHistory {
             )
             select minute,
               sum(loops) over so_far as loops,
+              sum(survived) over so_far as survived,
               sum(before_fees) over so_far as before_fees,
               sum(after_fees) over so_far as after_fees,
               sum(approved_loops) over so_far as approved_loops,
+              sum(approved_survived) over so_far as approved_survived,
               sum(approved_before_fees) over so_far as approved_before_fees,
               sum(approved_after_fees) over so_far as approved_after_fees
             from minutes
@@ -87,9 +91,14 @@ class LoopHistory {
   private static ProfitPoint toProfitPoint(ResultSet row, int number) throws SQLException {
     return new ProfitPoint(
         instant(row, "minute"),
-        new Total(row.getLong("loops"), row.getDouble("before_fees"), row.getDouble("after_fees")),
+        new Total(
+            row.getLong("loops"),
+            row.getLong("survived"),
+            row.getDouble("before_fees"),
+            row.getDouble("after_fees")),
         new Total(
             row.getLong("approved_loops"),
+            row.getLong("approved_survived"),
             row.getDouble("approved_before_fees"),
             row.getDouble("approved_after_fees")));
   }

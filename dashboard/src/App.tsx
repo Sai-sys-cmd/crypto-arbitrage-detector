@@ -1,16 +1,33 @@
 import { useEffect, useRef, useState } from "react";
-import { type Loop, type Price, fetchPrices, listen } from "./engine";
-import { exchangeInfo } from "./exchanges";
+import { EngineStats } from "./EngineStats";
+import { LoopList } from "./LoopList";
+import {
+  type Loop,
+  type Price,
+  type ProfitPoint,
+  type Stats,
+  fetchLoops,
+  fetchPrices,
+  fetchProfit,
+  fetchStats,
+  listen,
+} from "./engine";
 import { GraphScene } from "./graph/GraphScene";
 import { buildGraph } from "./graph/buildGraph";
-import { dollarsPerThousand, tradesIn } from "./loopText";
+import { loopKey } from "./loopText";
+import { ProfitSummary } from "./profit/ProfitSummary";
+
+const LOOPS_SHOWN = 50;
+const REFRESH_MS = 5000;
 
 export function App() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const scene = useRef<GraphScene>(null);
-  const [markets, setMarkets] = useState<Price[]>([]);
   const [isConnected, setConnected] = useState(true);
-  const [latest, setLatest] = useState<Loop>();
+  const [markets, setMarkets] = useState<Price[]>([]);
+  const [loops, setLoops] = useState<Loop[]>([]);
+  const [profit, setProfit] = useState<ProfitPoint[]>([]);
+  const [stats, setStats] = useState<Stats>();
 
   useEffect(
     () =>
@@ -18,16 +35,33 @@ export function App() {
         onConnect: () => {
           setConnected(true);
           fetchPrices().then(setMarkets, console.error);
+          fetchLoops().then(setLoops, console.error);
         },
         onDisconnect: () => setConnected(false),
         onPrices: (prices) => scene.current?.flicker(prices),
         onLoop: (loop) => {
           scene.current?.lightUp(loop.path, loop.survived);
-          setLatest(loop);
+          setLoops((old) => addLoop(old, loop));
         },
       }),
     [],
   );
+
+  useEffect(() => {
+    if (!isConnected) {
+      return;
+    }
+
+    const refresh = () => {
+      fetchProfit().then(setProfit, console.error);
+      fetchStats().then(setStats, console.error);
+    };
+
+    refresh();
+    const timer = setInterval(refresh, REFRESH_MS);
+
+    return () => clearInterval(timer);
+  }, [isConnected]);
 
   // skips react for the drawing, it changes 60 times a second
   useEffect(() => {
@@ -41,56 +75,52 @@ export function App() {
     return () => newScene.stop();
   }, [markets]);
 
+  function showOnGraph(loop: Loop | undefined) {
+    if (loop) {
+      scene.current?.hold(loop.path, loop.survived);
+    } else {
+      scene.current?.letGo();
+    }
+  }
+
   return (
     <main>
-      <canvas
-        ref={canvas}
-        role="img"
-        aria-label="Graph of every currency on Kraken and Coinbase and the trades between them"
-      />
+      <div className="graph">
+        <canvas
+          ref={canvas}
+          role="img"
+          aria-label="Graph of every currency on Kraken and Coinbase and the trades between them"
+        />
 
-      <header>
-        <h1>Crypto arbitrage detector</h1>
-        <p>
-          Every dot is a currency on an exchange, every line is a trade. When
-          trading in a circle would end with more money than it started, that
-          circle lights up.
-        </p>
-      </header>
+        <header>
+          <h1>Crypto arbitrage detector</h1>
+          <p>
+            Every dot is a currency on an exchange, every line is a trade. When
+            trading in a circle would end with more money than it started, that
+            circle lights up.
+          </p>
+        </header>
 
-      {isConnected ? (
-        <LatestLoop loop={latest} />
-      ) : (
-        <p className="caption" role="status">
-          Can't reach the engine. Trying again every 3 seconds.
-        </p>
-      )}
+        {isConnected ? (
+          stats && <EngineStats stats={stats} />
+        ) : (
+          <p className="stats" role="status">
+            Can't reach the engine. Trying again every 3 seconds.
+          </p>
+        )}
+      </div>
+
+      <div className="panel">
+        <ProfitSummary points={profit} />
+        <LoopList loops={loops} onPoint={showOnGraph} />
+      </div>
     </main>
   );
 }
 
-function LatestLoop({ loop }: { loop: Loop | undefined }) {
-  if (!loop) {
-    return <p className="caption">Waiting for the first loop.</p>;
-  }
+// it can already be in the list if it was found while the list was loading
+function addLoop(loops: Loop[], loop: Loop): Loop[] {
+  const others = loops.filter((other) => loopKey(other) !== loopKey(loop));
 
-  return (
-    <div className="caption">
-      <ol>
-        {tradesIn(loop.path).map((trade) => (
-          <li key={`${trade.exchange} ${trade.from} ${trade.to}`}>
-            {trade.from} to {trade.to}{" "}
-            <span style={{ color: exchangeInfo(trade.exchange).color }}>
-              {exchangeInfo(trade.exchange).name}
-            </span>
-          </li>
-        ))}
-      </ol>
-
-      <p className={loop.survived ? "survived" : "gone"}>
-        {dollarsPerThousand(loop.profitBeforeFees)} on $1,000 before fees,{" "}
-        {loop.survived ? "still there" : "gone"} after 300 ms
-      </p>
-    </div>
-  );
+  return [loop, ...others].slice(0, LOOPS_SHOWN);
 }

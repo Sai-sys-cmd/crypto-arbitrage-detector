@@ -20,6 +20,29 @@ export type Loop = {
   approved: boolean | null;
 };
 
+// added up over every loop so far, not per loop
+export type Total = {
+  loops: number;
+  survived: number;
+  beforeFees: number;
+  afterFees: number;
+};
+
+export type ProfitPoint = {
+  minute: string;
+  everyLoop: Total;
+  approved: Total;
+};
+
+export type Stats = {
+  loops: number;
+  updatesPerSecond: number;
+  latencyP50Ms: number;
+  latencyP99Ms: number;
+  booksLoaded: number;
+  books: number;
+};
+
 type Listener = {
   onConnect: () => void;
   onDisconnect: () => void;
@@ -27,11 +50,16 @@ type Listener = {
   onLoop: (loop: Loop) => void;
 };
 
-export async function fetchPrices(): Promise<Price[]> {
-  const response = await fetch("/api/prices");
+export const fetchPrices = () => get<Price[]>("/api/prices");
+export const fetchLoops = () => get<Loop[]>("/api/loops");
+export const fetchProfit = () => get<ProfitPoint[]>("/api/profit");
+export const fetchStats = () => get<Stats>("/api/stats");
+
+async function get<T>(path: string): Promise<T> {
+  const response = await fetch(path);
 
   if (!response.ok) {
-    throw new Error(`/api/prices answered ${response.status}`);
+    throw new Error(`${path} answered ${response.status}`);
   }
 
   return response.json();

@@ -7,7 +7,7 @@ const STEPS = 500;
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
 
 // how far the middle of each exchange is from the middle of the screen
-const EXCHANGE_OFFSET = 1.1;
+const EXCHANGE_OFFSET = 1.2;
 
 // both exchanges get the same shape, mirrored
 export function arrange(graph: Graph): Map<string, Point> {
