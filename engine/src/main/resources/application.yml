@@ -2,7 +2,7 @@ spring:
   application:
     name: engine
 
-  # started with docker compose up -d
+  # started with docker compose up -d postgres
   datasource:
     url: jdbc:postgresql://localhost:5432/arbitrage
     username: arbitrage

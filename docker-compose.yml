@@ -10,6 +10,33 @@ services:
       - "127.0.0.1:5432:5432"
     volumes:
       - postgres-data:/var/lib/postgresql
+    healthcheck:
+      # without -h it says yes too early, while it's still setting itself up
+      test: pg_isready -h localhost -U arbitrage
+      interval: 2s
+      retries: 30
+
+  model:
+    build: model
+
+  engine:
+    build: engine
+    environment:
+      SERVER_ADDRESS: 0.0.0.0
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/arbitrage
+      SCORING_URL: http://model:8000/score
+    depends_on:
+      postgres:
+        condition: service_healthy
+      model:
+        condition: service_started
+
+  dashboard:
+    build: dashboard
+    ports:
+      - "127.0.0.1:3000:80"
+    depends_on:
+      - engine
 
 volumes:
   postgres-data:

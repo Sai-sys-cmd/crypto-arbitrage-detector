@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 mkdir -p data
 
 echo "Building..."
-docker compose up -d --wait
+docker compose up -d --wait postgres
 (cd engine && ./gradlew --quiet bootJar)
 cp engine/build/libs/engine-0.1.0.jar data/dev.jar
 

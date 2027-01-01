@@ -1,0 +1,8 @@
+:80 {
+	root /srv
+	file_server
+
+	# same as the proxy in vite.config.ts
+	@engine path /api/* /ws
+	reverse_proxy @engine engine:8080
+}
