@@ -4,27 +4,48 @@ import pandas as pd
 import pytest
 
 from arbitrage_model.study import (
+    Fees,
     break_even_fee,
     break_even_table,
+    dollars,
     dollars_table,
-    dollars_with_fee,
     fee_table,
+    kept_after,
     only,
     survival_table,
 )
 
 
-def test_takes_the_fee_off_every_trade():
-    dollars = dollars_with_fee(pd.Series([0.01]), pd.Series([2]), 0.005)
+@pytest.fixture
+def trades() -> pd.DataFrame:
+    # loop 1 is BTC on both exchanges, loop 2 is USDT/USD on both
+    return pd.DataFrame(
+        {
+            "loop_id": [1, 1, 2, 2],
+            "exchange": ["kraken", "coinbase", "kraken", "coinbase"],
+            "sold": ["USD", "BTC", "USD", "USDT"],
+            "bought": ["BTC", "USD", "USDT", "USD"],
+        }
+    )
 
-    # 1010 * 0.995 * 0.995
-    assert dollars[0] == pytest.approx(-0.07475)
+
+def test_takes_the_fee_off_every_trade(trades):
+    kept = kept_after(Fees(kraken=0.1, kraken_stable=0.01, coinbase=0.5), trades)
+
+    assert kept[1] == pytest.approx(0.9 * 0.5)
 
 
-def test_no_fee_leaves_the_profit_alone():
-    dollars = dollars_with_fee(pd.Series([0.001]), pd.Series([4]), 0)
+def test_only_kraken_has_cheaper_stablecoin_pairs(trades):
+    kept = kept_after(Fees(kraken=0.1, kraken_stable=0.01, coinbase=0.5), trades)
 
-    assert dollars[0] == pytest.approx(1)
+    assert kept[2] == pytest.approx(0.99 * 0.5)
+
+
+def test_bitcoin_against_a_stablecoin_pays_the_normal_fee(trades):
+    trades = trades.assign(sold="USDT", bought="BTC")
+    kept = kept_after(Fees(kraken=0.1, kraken_stable=0.01, coinbase=0), trades)
+
+    assert kept[1] == pytest.approx(0.9)
 
 
 def test_average_loop_makes_nothing_at_the_break_even_fee():
@@ -34,22 +55,21 @@ def test_average_loop_makes_nothing_at_the_break_even_fee():
     fee = break_even_fee(profit, trades)
 
     assert 0 < fee < 0.001
-    assert dollars_with_fee(profit, trades, fee).mean() == pytest.approx(0, abs=1e-6)
+    assert dollars(profit, (1 - fee) ** trades).mean() == pytest.approx(0, abs=1e-6)
 
 
 def test_has_no_break_even_fee_if_it_loses_without_fees():
     assert math.isnan(break_even_fee(pd.Series([0.001, -0.002]), pd.Series([2, 2])))
 
 
-def test_higher_fees_always_make_less():
+def test_higher_fees_always_make_less(trades):
     picks = {"every loop": pd.Index([1, 2])}
     profit = pd.Series([0.001, 0.002], index=[1, 2])
-    trades = pd.Series([2, 4], index=[1, 2])
 
     fees = fee_table(profit, trades, picks)["every loop"]
 
-    assert fees["no fees"] == pytest.approx(1.5)
-    assert fees.is_monotonic_decreasing
+    assert fees["0.000% on everything"] == pytest.approx(1.5)
+    assert fees["new account"] < fees["biggest traders"] < fees["0.000% on everything"]
 
 
 def test_compares_the_delays():
@@ -59,13 +79,13 @@ def test_compares_the_delays():
     profits = pd.DataFrame({0: [0.002, 0.001], 300: [0.001, None]}, index=[1, 2])
 
     survival = survival_table(profits, picks)
-    dollars = dollars_table(profits, picks)
+    average = dollars_table(profits, picks)
 
     assert survival.loc[0, "every loop"] == 1
     assert survival.loc[300, "every loop"] == 0.5
     assert survival.loc[300, "first"] == 1
-    assert dollars.loc[0, "every loop"] == pytest.approx(1.5)
-    assert dollars.loc[300, "every loop"] == pytest.approx(1)
+    assert average.loc[0, "every loop"] == pytest.approx(1.5)
+    assert average.loc[300, "every loop"] == pytest.approx(1)
 
 
 def test_has_a_break_even_fee_for_every_delay():

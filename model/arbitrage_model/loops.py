@@ -19,8 +19,8 @@ LOOPS = f"""
 """
 
 TRADES = f"""
-    select loop_id, exchange, best_level_usd, depth_usd, imbalance, spread,
-        volatility, price_age_ms, recent_move
+    select loop_id, exchange, sold, bought, best_level_usd, depth_usd, imbalance,
+        spread, volatility, price_age_ms, recent_move
     from loop_trades
     where loop_id in (select id from loops where {REPLAYED})
 """
