@@ -1,0 +1,6 @@
+arbgraph.canadacentral.cloudapp.azure.com {
+	encode gzip
+
+	@engine path /api/* /ws
+	reverse_proxy @engine engine:8080
+}

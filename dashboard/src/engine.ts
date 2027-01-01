@@ -1,5 +1,3 @@
-import { Client } from "@stomp/stompjs";
-
 export type Price = {
   exchange: string;
   symbol: string;
@@ -43,53 +41,21 @@ export type Stats = {
   books: number;
 };
 
-type Listener = {
+export type Listener = {
   onConnect: () => void;
   onDisconnect: () => void;
   onPrices: (prices: Price[]) => void;
   onLoop: (loop: Loop) => void;
 };
 
-export const fetchPrices = () => get<Price[]>("/api/prices");
-export const fetchLoops = () => get<Loop[]>("/api/loops");
-export const fetchProfit = () => get<ProfitPoint[]>("/api/profit");
-export const fetchStats = () => get<Stats>("/api/stats");
+// the real one or a recording of it
+export type Engine = {
+  recordedAt?: string;
+  fetchPrices: () => Promise<Price[]>;
+  fetchLoops: () => Promise<Loop[]>;
+  fetchProfit: () => Promise<ProfitPoint[]>;
+  fetchStats: () => Promise<Stats>;
 
-async function get<T>(path: string): Promise<T> {
-  const response = await fetch(path);
-
-  if (!response.ok) {
-    throw new Error(`${path} answered ${response.status}`);
-  }
-
-  return response.json();
-}
-
-// keeps trying to reconnect until the returned function is called
-export function listen(listener: Listener): () => void {
-  const url = new URL("/ws", window.location.href);
-  url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
-
-  const client = new Client({
-    brokerURL: url.href,
-    reconnectDelay: 3000,
-
-    onConnect: () => {
-      client.subscribe("/topic/prices", (message) =>
-        listener.onPrices(JSON.parse(message.body)),
-      );
-
-      client.subscribe("/topic/loops", (message) =>
-        listener.onLoop(JSON.parse(message.body)),
-      );
-
-      listener.onConnect();
-    },
-
-    onWebSocketClose: listener.onDisconnect,
-  });
-
-  client.activate();
-
-  return () => void client.deactivate();
-}
+  // keeps going until the returned function is called
+  listen: (listener: Listener) => () => void;
+};

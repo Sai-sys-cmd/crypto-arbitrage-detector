@@ -46,16 +46,28 @@ public class LoopStore {
   // so replaying twice doesn't save everything twice
   @Transactional
   public void deleteSource() {
+    deleteBefore(Instant.now());
+  }
+
+  @Transactional
+  public void deleteBefore(Instant time) {
 
     for (String table : List.of("loop_delays", "loop_trades")) {
       jdbc.sql(
-              "delete from %s where loop_id in (select id from loops where source = :source)"
+              """
+              delete from %s where loop_id in
+                (select id from loops where source = :source and found_at < :time)
+              """
                   .formatted(table))
           .param("source", source)
+          .param("time", utc(time))
           .update();
     }
 
-    jdbc.sql("delete from loops where source = :source").param("source", source).update();
+    jdbc.sql("delete from loops where source = :source and found_at < :time")
+        .param("source", source)
+        .param("time", utc(time))
+        .update();
   }
 
   private long insertLoop(PaperTrade trade) {

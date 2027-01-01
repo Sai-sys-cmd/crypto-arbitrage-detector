@@ -234,6 +234,24 @@ class LoopStoreTest {
   }
 
   @Test
+  void onlyDeletesOldLoops() {
+
+    for (Instant foundAt : List.of(FOUND_AT, FOUND_AT.plusSeconds(60))) {
+      store.save(
+          new PaperTrade(
+              loop(50100), foundAt, FEATURES, SCORE, Optional.empty(), FINISHED_AT, List.of()));
+    }
+
+    store.deleteBefore(FOUND_AT.plusSeconds(60));
+
+    assertThat(jdbc.sql("select found_at from loops").query(Timestamp.class).list())
+        .containsExactly(Timestamp.from(FOUND_AT.plusSeconds(60)));
+
+    assertThat(jdbc.sql("select count(*) from loop_trades").query(Long.class).single())
+        .isEqualTo(2);
+  }
+
+  @Test
   void savesNothingIfOneOfTheTradesFails() {
 
     // the second trade has no currency, so the database refuses it

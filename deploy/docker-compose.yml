@@ -1,0 +1,40 @@
+# what runs on the server of the live demo, see scripts/deploy.sh
+name: arbgraph
+
+x-defaults: &defaults
+  restart: unless-stopped
+  logging:
+    driver: local
+
+services:
+  model:
+    <<: *defaults
+    image: arbgraph-model
+
+  engine:
+    <<: *defaults
+    image: arbgraph-engine
+    # the server only has 1 GB
+    command: java -Xmx200m -Xss512k -XX:+UseSerialGC -jar /engine.jar
+    environment:
+      SERVER_ADDRESS: 0.0.0.0
+      SPRING_DATASOURCE_URL: jdbc:postgresql://arbgraph-db.postgres.database.azure.com:5432/arbitrage?sslmode=require
+      SPRING_DATASOURCE_PASSWORD: ${DATABASE_PASSWORD}
+      SCORING_URL: http://model:8000/score
+      DASHBOARD_ORIGINS: https://arbgraph.onrender.com
+      STORAGE_KEEP_FOR: 7d
+    depends_on:
+      - model
+
+  caddy:
+    <<: *defaults
+    image: caddy:2-alpine
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+
+volumes:
+  caddy-data:

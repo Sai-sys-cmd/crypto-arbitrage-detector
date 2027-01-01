@@ -12,6 +12,10 @@ spring:
 server:
   address: localhost
 
+# the websites that can show its data
+dashboard:
+  origins: http://localhost:*
+
 feeds:
   enabled: true
   # top 30 by volume on both exchanges, from scripts/choose_pairs.py (dec 27)

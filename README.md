@@ -12,6 +12,8 @@ You can't, at least not with normal fees. This project finds the gaps live, pred
 
 It only does paper trading. There are no API keys, no accounts and no real orders.
 
+**[See it live](https://arbgraph.onrender.com)**. It runs on a small free server, so the speed it shows isn't the same as the numbers below, which are from my laptop. If the server is down, the page plays 5 minutes of real prices that I recorded.
+
 ![The dashboard with one loop that lasted in gold and one that did not in red](docs/dashboard.png)
 
 Each dot is a currency on an exchange, Kraken on the left and Coinbase on the right. Each line is a pair you can trade, or the same coin on both exchanges. A line flashes when its price changes. When a loop is found its path lights up, gold if the gap lasted and red if it didn't.
@@ -128,6 +130,8 @@ cd model && .venv/bin/ruff check && .venv/bin/pytest
 cd dashboard && npm ci && npm run lint && npm test && npm run build
 ```
 
+To record a new backup for the demo, run `scripts/dev.sh` and then `npm run record-demo` in `dashboard`. `scripts/deploy.sh` updates the live server, which only works with my key.
+
 </details>
 
 ## How I built it
@@ -145,6 +149,8 @@ cd dashboard && npm ci && npm run lint && npm test && npm run build
 **Dashboard and Docker.** The graph is drawn on a canvas without a graph library. After that I put everything in Docker and had GitHub run all the tests on every push.
 
 **Fees and speed.** At the end I still didn't know if the problem was the fees or the delay, so I tested both. It's the fees.
+
+**Live demo.** I wanted a link that people can just open. The first version only played a recording in the browser. Then I put the engine and model on a free Azure student server, with Postgres on a second one. It only has 1 GB of memory, so I had to give Java a lot less. Being public also meant closing a hole: anyone connected could have sent fake loops to every open dashboard.
 
 Built with the assistance of Claude Code.
 

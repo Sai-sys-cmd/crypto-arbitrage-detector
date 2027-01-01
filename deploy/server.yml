@@ -1,0 +1,15 @@
+#cloud-config
+# what the server installs when it starts for the first time
+package_update: true
+packages:
+  - docker.io
+  - docker-compose-v2
+  - unattended-upgrades
+
+# it only has 1 GB of memory
+swap:
+  filename: /swapfile
+  size: 2147483648
+
+runcmd:
+  - usermod -aG docker azureuser

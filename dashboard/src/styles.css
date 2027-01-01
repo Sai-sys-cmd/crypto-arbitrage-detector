@@ -57,6 +57,21 @@ header p {
   font-size: 0.875rem;
 }
 
+/* only in the demo */
+.demo-note {
+  position: absolute;
+  top: 1.9rem;
+  right: 1.5rem;
+  max-width: 13rem;
+  color: var(--quiet);
+  font-size: 0.875rem;
+}
+
+.demo-note a {
+  color: var(--text);
+  text-underline-offset: 0.2em;
+}
+
 .stats {
   position: absolute;
   bottom: 1.5rem;
@@ -280,7 +295,8 @@ polyline.approved {
 
   header,
   canvas,
-  .stats {
+  .stats,
+  .demo-note {
     position: static;
   }
 
@@ -290,8 +306,10 @@ polyline.approved {
     gap: 1rem;
   }
 
-  header {
+  header,
+  .demo-note {
     order: -1;
+    max-width: none;
   }
 
   canvas {

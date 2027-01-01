@@ -17,6 +17,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse.BodyHandlers;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -97,6 +98,30 @@ class DashboardApiTest {
   }
 
   @Test
+  void ignoresLoopsSentByVisitors() {
+
+    subscribe("/topic/loops");
+
+    await()
+        .untilAsserted(() -> {
+          events.publishEvent(trade());
+          assertThat(received.poll(100, TimeUnit.MILLISECONDS)).isNotNull();
+        });
+
+    session.send("/topic/loops", "{\"fake\":true}".getBytes());
+
+    await()
+        .during(Duration.ofMillis(500))
+        .untilAsserted(() -> assertThat(received).noneMatch(message -> message.has("fake")));
+  }
+
+  @Test
+  void onlyAllowsTheDashboardsWebsite() throws Exception {
+    assertThat(statusFor("http://localhost:5173")).isEqualTo(200);
+    assertThat(statusFor("https://example.com")).isEqualTo(403);
+  }
+
+  @Test
   void onlySendsPricesThatChanged() {
 
     subscribe("/topic/prices");
@@ -168,6 +193,18 @@ class DashboardApiTest {
 
     try (HttpClient client = HttpClient.newHttpClient()) {
       return json.readTree(client.send(request, BodyHandlers.ofString()).body());
+    }
+  }
+
+  private int statusFor(String origin) throws Exception {
+
+    HttpRequest request =
+        HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/prices"))
+            .header("Origin", origin)
+            .build();
+
+    try (HttpClient client = HttpClient.newHttpClient()) {
+      return client.send(request, BodyHandlers.discarding()).statusCode();
     }
   }
 

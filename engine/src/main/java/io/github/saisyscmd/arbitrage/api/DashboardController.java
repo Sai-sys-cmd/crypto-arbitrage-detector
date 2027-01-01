@@ -2,8 +2,6 @@ package io.github.saisyscmd.arbitrage.api;
 
 import io.github.saisyscmd.arbitrage.feed.ExchangeFeed;
 import io.github.saisyscmd.arbitrage.metrics.EngineMetrics;
-import java.time.Duration;
-import java.time.Instant;
 import java.util.List;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -14,17 +12,22 @@ import org.springframework.web.bind.annotation.RestController;
 class DashboardController {
 
   private static final int LOOP_COUNT = 50;
-  private static final Duration PROFIT_WINDOW = Duration.ofDays(1);
 
   private final CurrentPrices prices;
   private final LoopHistory history;
+  private final RecentProfit profit;
   private final EngineMetrics metrics;
   private final List<ExchangeFeed> feeds;
 
   DashboardController(
-      CurrentPrices prices, LoopHistory history, EngineMetrics metrics, List<ExchangeFeed> feeds) {
+      CurrentPrices prices,
+      LoopHistory history,
+      RecentProfit profit,
+      EngineMetrics metrics,
+      List<ExchangeFeed> feeds) {
     this.prices = prices;
     this.history = history;
+    this.profit = profit;
     this.metrics = metrics;
     this.feeds = feeds;
   }
@@ -41,7 +44,7 @@ class DashboardController {
 
   @GetMapping("/profit")
   List<ProfitPoint> profit() {
-    return history.profitSince(Instant.now().minus(PROFIT_WINDOW));
+    return profit.points();
   }
 
   @GetMapping("/stats")

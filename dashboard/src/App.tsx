@@ -1,26 +1,25 @@
 import { useEffect, useRef, useState } from "react";
+import { DemoNote } from "./DemoNote";
 import { EngineStats } from "./EngineStats";
 import { LoopList } from "./LoopList";
-import {
-  type Loop,
-  type Price,
-  type ProfitPoint,
-  type Stats,
-  fetchLoops,
-  fetchPrices,
-  fetchProfit,
-  fetchStats,
-  listen,
-} from "./engine";
+import type { Engine, Loop, Price, ProfitPoint, Stats } from "./engine";
 import { GraphScene } from "./graph/GraphScene";
 import { buildGraph } from "./graph/buildGraph";
 import { loopKey } from "./loopText";
 import { ProfitSummary } from "./profit/ProfitSummary";
 
 const LOOPS_SHOWN = 50;
-const REFRESH_MS = 5000;
+const STATS_REFRESH_MS = 5000;
 
-export function App() {
+// a whole day of points is a lot to download
+const PROFIT_REFRESH_MS = 15000;
+
+type Props = {
+  engine: Engine;
+  isDemo: boolean;
+};
+
+export function App({ engine, isDemo }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const scene = useRef<GraphScene>(null);
   const [isConnected, setConnected] = useState(true);
@@ -31,11 +30,11 @@ export function App() {
 
   useEffect(
     () =>
-      listen({
+      engine.listen({
         onConnect: () => {
           setConnected(true);
-          fetchPrices().then(setMarkets, console.error);
-          fetchLoops().then(setLoops, console.error);
+          engine.fetchPrices().then(setMarkets, console.error);
+          engine.fetchLoops().then(setLoops, console.error);
         },
         onDisconnect: () => setConnected(false),
         onPrices: (prices) => scene.current?.flicker(prices),
@@ -44,7 +43,7 @@ export function App() {
           setLoops((old) => addLoop(old, loop));
         },
       }),
-    [],
+    [engine],
   );
 
   useEffect(() => {
@@ -52,16 +51,23 @@ export function App() {
       return;
     }
 
-    const refresh = () => {
-      fetchProfit().then(setProfit, console.error);
-      fetchStats().then(setStats, console.error);
+    const refreshStats = () =>
+      engine.fetchStats().then(setStats, console.error);
+
+    const refreshProfit = () =>
+      engine.fetchProfit().then(setProfit, console.error);
+
+    refreshStats();
+    refreshProfit();
+
+    const statsTimer = setInterval(refreshStats, STATS_REFRESH_MS);
+    const profitTimer = setInterval(refreshProfit, PROFIT_REFRESH_MS);
+
+    return () => {
+      clearInterval(statsTimer);
+      clearInterval(profitTimer);
     };
-
-    refresh();
-    const timer = setInterval(refresh, REFRESH_MS);
-
-    return () => clearInterval(timer);
-  }, [isConnected]);
+  }, [engine, isConnected]);
 
   // skips react for the drawing, it changes 60 times a second
   useEffect(() => {
@@ -100,6 +106,8 @@ export function App() {
             circle lights up.
           </p>
         </header>
+
+        {isDemo && <DemoNote recordedAt={engine.recordedAt} />}
 
         {isConnected ? (
           stats && <EngineStats stats={stats} />
