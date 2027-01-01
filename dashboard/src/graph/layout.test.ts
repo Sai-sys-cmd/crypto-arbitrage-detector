@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { buildGraph } from "./buildGraph";
-import { arrange } from "./layout";
+import { MAX_X, MAX_Y, arrange, swing } from "./layout";
 
 // the same pairs as the engine
 const pairs = [
@@ -39,13 +39,32 @@ test("puts every dot somewhere on the screen, not on top of each other", () => {
   const points = [...arrange(graph).values()];
 
   for (const [i, a] of points.entries()) {
-    expect(Math.abs(a.x)).toBeLessThanOrEqual(2.21);
+    expect(Math.abs(a.x)).toBeLessThanOrEqual(2.31);
     expect(Math.abs(a.y)).toBeLessThanOrEqual(1.01);
 
     for (const b of points.slice(i + 1)) {
       expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(0.2);
     }
   }
+});
+
+test("never swings into the exchange names", () => {
+  const points = [...arrange(graph).values()];
+  let widest = 0;
+  let highest = 0;
+
+  // ten minutes of turning
+  for (let time = 0; time < 600_000; time += 100) {
+    for (const [i, point] of points.entries()) {
+      const { x, y } = swing(point, i, time);
+
+      widest = Math.max(widest, Math.abs(x));
+      highest = Math.max(highest, Math.abs(y));
+    }
+  }
+
+  expect(widest).toBeLessThanOrEqual(MAX_X);
+  expect(highest).toBeLessThanOrEqual(MAX_Y);
 });
 
 test("looks the same every time", () => {

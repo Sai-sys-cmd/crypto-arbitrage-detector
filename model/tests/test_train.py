@@ -4,7 +4,13 @@ import pandas as pd
 import pytest
 
 from arbitrage_model.split import Split
-from arbitrage_model.train import best_half_cutoff, results, score, train
+from arbitrage_model.train import (
+    best_half_cutoff,
+    lasted_by_score,
+    results,
+    score,
+    train,
+)
 
 
 @pytest.fixture
@@ -66,3 +72,14 @@ def test_a_saved_model_gives_the_same_scores(inputs, split, tmp_path):
     loaded = lgb.Booster(model_file=tmp_path / "model.txt")
 
     pd.testing.assert_series_equal(score(loaded, inputs), score(model, inputs))
+
+
+def test_groups_loops_by_score():
+    scores = pd.Series([0.12, 0.19, 0.85, 1.0])
+    survived = pd.Series([False, True, True, True])
+
+    groups = lasted_by_score(scores, survived)
+
+    assert list(groups.index) == [1, 8, 9]
+    assert list(groups["size"]) == [2, 1, 1]
+    assert list(groups["mean"]) == [0.5, 1, 1]

@@ -1,15 +1,16 @@
 :root {
-  --text: #eef3ff;
-  --quiet: #8c9bbd;
-  --faint: #1c2740;
+  --text: #e4e8f0;
+  --quiet: #8790a6;
+  --line: #1d2331;
   --survived: #ffc857;
   --gone: #ff4f6d;
 
   color: var(--text);
   background: #000;
   font-family: "Archivo Variable", sans-serif;
-  font-size: 16px;
-  line-height: 1.45;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
 }
 
 * {
@@ -17,97 +18,160 @@
   margin: 0;
 }
 
+a {
+  color: inherit;
+}
+
+a:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 3px;
+}
+
+/* one screen like a trading app, with lines between the parts */
 main {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 27rem;
+  grid-template:
+    "bar bar bar" 52px
+    "graph graph loops" minmax(0, 1fr)
+    "profit scores loops" 276px
+    / minmax(0, 1.5fr) minmax(0, 1fr) 452px;
+  gap: 1px;
   height: 100dvh;
-  overflow: hidden;
+  min-height: 620px;
+  background: var(--line);
 }
 
-/* the graph and the text on top of it */
-.graph {
-  position: relative;
-}
-
-canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+header,
+section {
+  min-width: 0;
+  min-height: 0;
+  background: #000;
 }
 
 header {
-  position: absolute;
-  top: 1.75rem;
-  left: 2rem;
-  max-width: 23rem;
+  display: flex;
+  grid-area: bar;
+  gap: 20px;
+  align-items: center;
+  padding: 0 20px;
 }
 
 h1 {
-  font-size: 1.5rem;
-  font-stretch: 112%;
+  font-size: 16px;
   font-weight: 650;
-  line-height: 1.15;
-  letter-spacing: -0.01em;
+  white-space: nowrap;
 }
 
-header p {
-  margin-top: 0.6rem;
+.status {
   color: var(--quiet);
-  font-size: 0.875rem;
+  white-space: nowrap;
 }
 
-/* only in the demo */
-.demo-note {
-  position: absolute;
-  top: 1.9rem;
-  right: 1.5rem;
-  max-width: 13rem;
+.live {
+  color: #41c98e;
+}
+
+.live::before {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 7px;
+  border-radius: 50%;
+  background: currentcolor;
+  content: "";
+}
+
+header dl {
+  display: flex;
+  gap: 28px;
+  margin-left: auto;
+}
+
+header dl div {
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+header dt {
+  font-size: 11px;
+}
+
+dt {
   color: var(--quiet);
-  font-size: 0.875rem;
 }
 
-.demo-note a {
-  color: var(--text);
-  text-underline-offset: 0.2em;
-}
-
-.stats {
-  position: absolute;
-  bottom: 1.5rem;
-  left: 2rem;
-  padding: 0;
-  color: var(--quiet);
-  font-size: 0.875rem;
-  font-variant-numeric: tabular-nums;
-  list-style: none;
-}
-
-.stats b {
-  color: var(--text);
+dd {
   font-weight: 600;
 }
 
-/* profit and loops on the right */
-.panel {
+header a {
+  padding-left: 20px;
+  border-left: 1px solid var(--line);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+header a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.title {
   display: flex;
-  flex-direction: column;
-  gap: 1.75rem;
-  min-height: 0;
-  padding: 1.75rem 2rem 0 0;
-  font-size: 0.8125rem;
-  font-variant-numeric: tabular-nums;
+  gap: 16px;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 12px 20px 8px;
 }
 
 h2 {
-  font-size: 1rem;
+  font-size: 13px;
   font-weight: 600;
+  white-space: nowrap;
 }
 
-.note,
-.axis,
-thead th {
+.title p,
+.caption,
+.empty {
   color: var(--quiet);
+}
+
+.caption {
+  padding: 0 20px 12px;
+  font-size: 12px;
+}
+
+.graph {
+  display: flex;
+  grid-area: graph;
+  flex-direction: column;
+}
+
+canvas {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+}
+
+/* two lines, so the graph doesn't move when the text changes */
+.graph .caption {
+  height: 46px;
+  max-width: 640px;
+}
+
+.loops {
+  display: flex;
+  grid-area: loops;
+  flex-direction: column;
+}
+
+.scroll {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-color: var(--line) transparent;
+  scrollbar-width: thin;
 }
 
 table {
@@ -116,39 +180,151 @@ table {
 }
 
 th {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  background: #000;
+  color: var(--quiet);
+  font-size: 12px;
   font-weight: 400;
+  line-height: 1.2;
+  vertical-align: bottom;
 }
 
 th,
 td {
-  padding: 0.25rem 0 0.25rem 0.75rem;
+  height: 27px;
+  padding: 0 0 0 10px;
   text-align: right;
   white-space: nowrap;
 }
 
+th {
+  padding-bottom: 5px;
+}
+
 th:first-child,
 td:first-child {
-  padding-left: 0;
+  padding-left: 20px;
   text-align: left;
 }
 
-thead th {
-  line-height: 1.2;
-  vertical-align: bottom;
+th:nth-child(2),
+td:nth-child(2) {
+  text-align: left;
+}
+
+td:nth-child(2) {
+  font-size: 12px;
   white-space: normal;
 }
 
+th:last-child,
+td:last-child {
+  padding-right: 20px;
+}
+
+tbody tr {
+  animation: arrive 0.9s ease-out;
+}
+
+tbody tr:hover {
+  background: #121826;
+}
+
+@keyframes arrive {
+  from {
+    background: #1a2338;
+  }
+}
+
+.time,
+.skipped {
+  color: var(--quiet);
+}
+
+.survived {
+  color: var(--survived);
+}
+
+.gone {
+  color: var(--gone);
+}
+
+.step {
+  display: inline-block;
+}
+
+.trade {
+  display: inline-block;
+  width: 7px;
+  height: 2px;
+  margin: 0 2.5px;
+  vertical-align: middle;
+}
+
+.profit {
+  display: flex;
+  grid-area: profit;
+  flex-direction: column;
+}
+
+.profit dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 20px;
+  padding: 0 20px 4px;
+}
+
+.profit dl div {
+  display: flex;
+  gap: 7px;
+  white-space: nowrap;
+}
+
+/* the color of its line in the chart */
+.profit dt::before {
+  display: inline-block;
+  width: 12px;
+  height: 2px;
+  margin-right: 7px;
+  background: var(--quiet);
+  vertical-align: middle;
+  content: "";
+}
+
+.profit .approved dt::before {
+  background: var(--survived);
+}
+
+.approved dd {
+  color: var(--survived);
+}
+
+.empty {
+  flex: 1;
+  padding: 0 20px;
+}
+
+/* the prices are on the right, like on most trading charts */
 .chart {
-  margin: 1rem 0 0.5rem;
-  padding-left: 3.75rem;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: 6px 72px 8px 20px;
 }
 
 .plot {
   position: relative;
-  height: 7.5rem;
+  flex: 1;
+  min-height: 0;
+  cursor: crosshair;
 }
 
 .chart svg {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   overflow: visible;
@@ -162,12 +338,16 @@ polyline {
 }
 
 .grid {
-  stroke: var(--faint);
+  stroke: var(--line);
 }
 
-.zero,
+.zero {
+  stroke: #323b50;
+}
+
 .pointer {
-  stroke: #3a4b73;
+  stroke: #6a748c;
+  stroke-dasharray: 3 3;
 }
 
 polyline {
@@ -175,20 +355,20 @@ polyline {
 }
 
 polyline.every {
-  stroke: var(--quiet);
+  stroke: #8790a6;
   stroke-width: 1.5;
 }
 
 polyline.approved {
-  stroke: var(--text);
-  stroke-width: 2.5;
+  stroke: var(--survived);
+  stroke-width: 1.5;
 }
 
 .tick {
   position: absolute;
-  left: -3.75rem;
+  left: calc(100% + 10px);
   color: var(--quiet);
-  font-size: 0.75rem;
+  font-size: 11px;
   line-height: 1;
   transform: translateY(-50%);
 }
@@ -196,83 +376,73 @@ polyline.approved {
 .axis {
   display: flex;
   justify-content: space-between;
-  margin-top: 0.35rem;
-  font-size: 0.75rem;
+  margin-top: 5px;
+  color: var(--quiet);
+  font-size: 11px;
 }
 
-/* the little line in front of the name is the legend */
-.totals tbody th::before {
-  display: inline-block;
-  width: 0.9rem;
-  margin-right: 0.5rem;
-  border-top: 2px solid var(--quiet);
-  vertical-align: middle;
-  content: "";
-}
-
-.totals .approved th::before {
-  border-top: 3px solid var(--text);
-}
-
-.loops {
+.scores {
   display: flex;
+  grid-area: scores;
+  flex-direction: column;
+}
+
+.scores ol {
+  display: grid;
   flex: 1;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 3px;
+  min-height: 0;
+  padding: 20px 20px 0;
+  list-style: none;
+}
+
+.scores li {
+  display: flex;
   flex-direction: column;
   min-height: 0;
 }
 
-.scroll {
-  position: relative;
+.column {
+  display: flex;
   flex: 1;
-  min-height: 0;
-  margin-top: 0.35rem;
-  padding-bottom: 2.5rem;
-  overflow-y: auto;
-  scrollbar-color: var(--faint) transparent;
-  scrollbar-width: thin;
-  mask-image: linear-gradient(#000 calc(100% - 3rem), transparent);
+  align-items: flex-end;
+  border-bottom: 1px solid #323b50;
 }
 
-.scroll thead th {
-  position: sticky;
-  top: 0;
-  background: #000;
+.bar {
+  position: relative;
+  width: 100%;
+  background: #7d6632;
 }
 
-.scroll th:not(:first-child) {
-  width: 3.6rem;
+/* the one the text is about */
+li:nth-child(9) .bar {
+  background: var(--survived);
 }
 
-.scroll td:first-child {
-  white-space: normal;
+.bar b {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 3px);
+  left: 0;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.1;
+  text-align: center;
 }
 
-.scroll tbody tr:hover {
-  background: #0e1526;
-}
-
-.step {
-  display: inline-block;
-}
-
-.trade {
-  display: inline-block;
-  width: 0.65rem;
-  height: 2px;
-  margin: 0 0.2rem;
-  vertical-align: middle;
-}
-
-.skipped {
+.score {
+  margin-top: 5px;
   color: var(--quiet);
+  font-size: 11px;
 }
 
-.survived {
-  color: var(--survived);
-}
-
-.gone {
-  color: var(--gone);
+.guess {
+  padding: 1px 20px 8px;
+  color: var(--quiet);
+  font-size: 11px;
+  text-align: center;
 }
 
 /* only for screen readers */
@@ -285,42 +455,72 @@ polyline.approved {
 }
 
 /* not enough room side by side, so everything goes under each other */
-@media (max-width: 68rem), (max-aspect-ratio: 1) {
+@media (max-width: 1080px), (max-aspect-ratio: 1) {
   main {
-    display: block;
-    height: auto;
-    padding: 1.25rem;
-    overflow: visible;
-  }
-
-  header,
-  canvas,
-  .stats,
-  .demo-note {
-    position: static;
-  }
-
-  .graph {
     display: flex;
     flex-direction: column;
-    gap: 1rem;
+    height: auto;
   }
 
-  header,
-  .demo-note {
-    order: -1;
-    max-width: none;
+  header {
+    flex-wrap: wrap;
+    gap: 10px 16px;
+    padding: 14px 20px;
+  }
+
+  header dl {
+    flex-wrap: wrap;
+    order: 1;
+    gap: 8px 28px;
+    width: 100%;
+    margin: 0;
+  }
+
+  header a {
+    margin-left: auto;
+    padding: 0;
+    border: 0;
   }
 
   canvas {
-    height: 34rem;
+    flex: none;
+    height: 540px;
   }
 
-  .panel {
-    padding: 2rem 0 0;
+  .graph .caption {
+    height: auto;
+    min-height: 62px;
   }
 
   .scroll {
-    max-height: 30rem;
+    max-height: 400px;
+  }
+
+  .profit,
+  .scores {
+    height: 310px;
+  }
+}
+
+/* the time doesn't fit on a phone */
+@media (max-width: 480px) {
+  .loops th:first-child,
+  .loops td:first-child {
+    display: none;
+  }
+
+  .loops th:nth-child(2),
+  .loops td:nth-child(2) {
+    padding-left: 20px;
+  }
+
+  .title {
+    flex-wrap: wrap;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  tbody tr {
+    animation: none;
   }
 }

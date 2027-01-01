@@ -1,4 +1,5 @@
 import type { Loop } from "./engine";
+import { exchangeInfo } from "./exchanges";
 import { currencyOf, exchangeOf } from "./graph/buildGraph";
 
 export type Trade = { from: string; to: string; exchange: string };
@@ -25,6 +26,20 @@ export function tradesIn(path: string[]): Trade[] {
 // the same loop can't be found twice in the same millisecond
 export function loopKey(loop: Loop): string {
   return `${Date.parse(loop.foundAt)} ${loop.path.join(" ")}`;
+}
+
+// like "USD to ETH on Kraken, then ETH to USD on Coinbase"
+export function stepsOf(loop: Loop): string {
+  return tradesIn(loop.path)
+    .map(
+      ({ from, to, exchange }) =>
+        `${from} to ${to} on ${exchangeInfo(exchange).name}`,
+    )
+    .join(", then ");
+}
+
+export function timeOf(loop: Loop): string {
+  return new Date(loop.foundAt).toLocaleTimeString("en-GB");
 }
 
 // what a profit of 0.002 means if you trade $1,000

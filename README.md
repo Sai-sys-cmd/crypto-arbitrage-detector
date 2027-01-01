@@ -1,8 +1,6 @@
 # Crypto Arbitrage Detector
 
-The same coin often has a slightly different price on two exchanges. If BTC is $100.00 on Coinbase and $100.05 on Kraken, you could buy on one, sell on the other and keep 5 cents. I wanted to know if you can actually make money from that.
-
-You can't, at least not with normal fees. This project finds the gaps live, predicts which ones will still be there by the time an order arrives, and measures exactly why they don't pay.
+The same coin often has a slightly different price on two exchanges. If BTC is $100.00 on Coinbase and $100.05 on Kraken, you could buy on one, sell on the other and keep 5 cents. This project finds those gaps live, predicts which ones will still be there by the time an order arrives, and tests every one of them with paper trading.
 
 - Streams 30 pairs from Coinbase and Kraken and keeps 60 live order books
 - Finds loops of trades that end with more money than they started with, using Bellman-Ford
@@ -10,11 +8,11 @@ You can't, at least not with normal fees. This project finds the gaps live, pred
 - Uses a LightGBM model to guess which gaps will last
 - Shows everything on a live dashboard
 
-It only does paper trading. There are no API keys, no accounts and no real orders.
+It only does paper trading, with no API keys, accounts or real orders. The gaps are real, but a normal account's fees are bigger than almost all of them, so I also measured [what it would take](#fees).
 
 **[See it live](https://arbgraph.onrender.com)**. It runs on a small free server, so the speed it shows isn't the same as the numbers below, which are from my laptop. If the server is down, the page plays 5 minutes of real prices that I recorded.
 
-![The dashboard with one loop that lasted in gold and one that did not in red](docs/dashboard.png)
+![The dashboard with loops that lasted in gold and ones that did not in red](docs/dashboard.png)
 
 Each dot is a currency on an exchange, Kraken on the left and Coinbase on the right. Each line is a pair you can trade, or the same coin on both exchanges. A line flashes when its price changes. When a loop is found its path lights up, gold if the gap lasted and red if it didn't.
 
@@ -29,21 +27,7 @@ I recorded both exchanges from Dec 27 to Jan 1, a bit over 4 days, and replayed 
 | **Only take what the model picks** | **76.1%** | 79.5% | 0.861 |
 | Only the model's best picks | 90.7% | 39.9% | 0.861 |
 
-So the model works. The trading doesn't:
-
-| Average per $1,000 loop, after 300 ms | Every loop | Model's best picks |
-|---|---|---|
-| No fees | +$0.03 | +$0.22 |
-| Fees of the biggest traders | -$0.99 | -$0.81 |
-| Fees of a new account | -$26.38 | -$27.26 |
-
-Out of 486,825 loops, 4 made money after a new account's fees. All 4 were TAO, and at least one of those couldn't really be traded (see [what went wrong](#what-went-wrong)).
-
-I also wanted to know if being faster would fix it, so I priced every loop after different delays. It wouldn't. Even with no delay at all, the model's best picks need fees under 0.0068% per trade to break even. After 300 ms it's 0.0058%. Kraken's lowest fee on normal pairs is 0.05%, and that's for people who trade $500 million a month.
-
-![Gaps left after each delay, and the fee needed to break even](docs/fees-and-speed.png)
-
-Speed:
+Its picks last 76.1% of the time, against 62.2% without it. For the loops it's most sure about, it's 90.7%. The scores mean what they say, too: of the loops it gave an 80 to 90% chance, 89.4% lasted.
 
 | | |
 |---|---|
@@ -52,6 +36,20 @@ Speed:
 | Replaying recordings | 105,364 per second |
 
 The live numbers are from a 10 minute run on Jan 1 on my laptop, with nothing else running. They show how fast the market moves, and the replay shows how much the engine can handle. Most of the 24 ms is waiting for the next check.
+
+### Fees
+
+Everything above is before fees. To see what it would take to really trade this, I priced every loop with three different fees:
+
+| Average per $1,000 loop, after 300 ms | Every loop | Model's best picks |
+|---|---|---|
+| No fees | +$0.03 | +$0.22 |
+| Fees of the biggest traders | -$0.99 | -$0.81 |
+| Fees of a new account | -$26.38 | -$27.26 |
+
+I also priced them after different delays, to see if the problem is the fees or the speed. It's the fees. The model's best picks break even at 0.0058% per trade, and with no delay at all it's 0.0068%. Kraken's lowest fee on normal pairs is 0.05%, for people who trade $500 million a month. Out of 486,825 loops, 4 made money with a new account's fees, all of them TAO, and at least one of those [couldn't really be traded](#problems-along-the-way).
+
+![Gaps left after each delay, and the fee needed to break even](docs/fees-and-speed.png)
 
 ### Where the numbers come from
 
@@ -140,7 +138,7 @@ To record a new backup for the demo, run `scripts/dev.sh` and then `npm run reco
 
 **Second exchange and recorder.** Coinbase works differently: no checksum, but numbered messages, so a skipped number means one got lost. I picked the 30 pairs that trade the most on both exchanges. Then I wrote every raw message to disk and left that running, because the model would need days of data.
 
-**Graph and Bellman-Ford.** This is where I saw how bad the fees are. They were far bigger than almost every gap. If I only looked for loops that are profitable after fees, I'd find almost nothing and have nothing to train on. So I changed the plan: find gaps before fees, predict which ones last, and always show the result after fees next to it.
+**Graph and Bellman-Ford.** This is where I saw that the fees are far bigger than almost every gap. If I only looked for loops that are profitable after fees, I'd find almost nothing and have nothing to train on. So I changed the plan: find gaps before fees, predict which ones last, and save the result after fees next to it.
 
 **Paper trading and replay.** Loops get saved to Postgres with what they were worth after the delay. Replay runs the recordings through the same code as live, with the recorded time as the clock, so I can change something and test it on the same days again. The first version was too slow. A profiler showed most of the time was Bellman-Ford looking up nodes in a map, so I numbered the nodes and used arrays.
 
@@ -154,14 +152,15 @@ To record a new backup for the demo, run `scripts/dev.sh` and then `npm run reco
 
 Built with the assistance of Claude Code.
 
-## What went wrong
+## Problems along the way
 
 - **Fake profits.** Three TAO loops looked profitable in one day, even after fees. I checked the price history, and Coinbase had no TAO trades for about 10 hours that day, so at least one of them was against a price nobody could trade at. The engine doesn't know when an exchange pauses a coin.
 - **The recorder kept dying.** Every time I quit VS Code, the recorder stopped. I fixed it twice for the wrong reason before I read the macOS log. macOS was stopping everything VS Code had started. Starting it from Terminal works.
 - **Coinbase refused my subscription.** I started with 40 pairs, but it only allows 30 books per connection. The app also stayed connected with empty books and didn't notice. Now a refusal counts as a failed connection.
 - **Standing gaps.** Some gaps stay open for a long time and got logged over and over. Now a loop has to be gone for 5 seconds before it counts as new.
 
-## Limitations
+<details>
+<summary>Limitations</summary>
 
 - It's only about 4 days of data, and the test day was New Year's Eve. Gaps lasted longer than on the days before, so a normal day could look worse.
 - The cutoff for the "best picks" took 10% of the loops on the 12 hours before the test day, but 27% on the test day itself.
@@ -169,6 +168,8 @@ Built with the assistance of Claude Code.
 - Bellman-Ford gives one loop at a time, not always the best one. Loops that share a trade with one that was already found get missed.
 - Coinbase blocks scripts from its fee page, so its fees come from other sites and they don't all agree. I couldn't find its stablecoin fee, so those pairs pay the normal one.
 - There are some short holes in the recordings from wifi drops and the laptop sleeping. Loops that ran into one are left out.
+
+</details>
 
 ## What's next
 

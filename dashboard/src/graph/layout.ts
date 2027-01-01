@@ -1,13 +1,18 @@
 import type { Graph } from "./buildGraph";
 
 export type Point = { x: number; y: number; z: number };
+export type Swung = { x: number; y: number; size: number };
 type FlatPoint = { x: number; y: number };
 
 const STEPS = 500;
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
 
 // how far the middle of each exchange is from the middle of the screen
-const EXCHANGE_OFFSET = 1.2;
+const EXCHANGE_OFFSET = 1.3;
+
+// how far out a dot can get while the graph turns
+export const MAX_X = 2.6;
+export const MAX_Y = 1.16;
 
 // both exchanges get the same shape, mirrored
 export function arrange(graph: Graph): Map<string, Point> {
@@ -32,6 +37,23 @@ export function sideOf(exchange: string, graph: Graph): number {
     .at(-1);
 
   return exchange === last ? -1 : 1;
+}
+
+// slowly turns the whole thing left and right, with every dot floating a bit
+export function swing(point: Point, i: number, time: number): Swung {
+  const turn = 0.2 * Math.sin(time / 7000);
+  const tilt = 0.1 * Math.sin(time / 9500);
+
+  const x = point.x + 0.025 * Math.sin(time / 2300 + i * 1.7);
+  const y = point.y + 0.025 * Math.sin(time / 2900 + i * 2.3);
+
+  const turnedX = x * Math.cos(turn) + point.z * Math.sin(turn);
+  const turnedZ = point.z * Math.cos(turn) - x * Math.sin(turn);
+  const tiltedY = y * Math.cos(tilt) - turnedZ * Math.sin(tilt);
+  const depth = turnedZ * Math.cos(tilt) + y * Math.sin(tilt);
+  const size = 6 / (6 - depth);
+
+  return { x: turnedX * size, y: tiltedY * size, size };
 }
 
 // every dot pushes the others away and every line pulls like a spring

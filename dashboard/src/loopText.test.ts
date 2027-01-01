@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
-import { dollars, dollarsPerThousand, tradesIn } from "./loopText";
+import type { Loop } from "./engine";
+import { dollars, dollarsPerThousand, stepsOf, tradesIn } from "./loopText";
 
 test("lists the trades and skips moving between exchanges", () => {
   const path = [
@@ -14,6 +15,14 @@ test("lists the trades and skips moving between exchanges", () => {
     { from: "USD", to: "BTC", exchange: "kraken" },
     { from: "BTC", to: "USD", exchange: "coinbase" },
   ]);
+});
+
+test("explains a loop in words", () => {
+  const path = ["USD@kraken", "ETH@kraken", "ETH@coinbase", "USD@coinbase"];
+
+  expect(stepsOf({ path } as Loop)).toBe(
+    "USD to ETH on Kraken, then ETH to USD on Coinbase",
+  );
 });
 
 test("shows a profit as dollars on $1,000", () => {

@@ -7,9 +7,16 @@ import {
   lineId,
   marketDots,
 } from "./buildGraph";
-import { type Point, arrange, sideOf } from "./layout";
+import {
+  MAX_X,
+  MAX_Y,
+  type Point,
+  type Swung,
+  arrange,
+  sideOf,
+  swing,
+} from "./layout";
 
-type Projected = { x: number; y: number; size: number };
 type Scale = { long: number; short: number };
 type LitLoop = {
   path: string[];
@@ -27,10 +34,19 @@ const FONT = "'Archivo Variable', sans-serif";
 // how fast a line goes dark again after a price update, in ms
 const FLICKER = 260;
 
+// how long a price update takes to travel along its line
+const TRAVEL = 550;
+
 // a found loop lights up one trade at a time, stays, then fades
 const TRADE_STEP = 130;
 const HOLD = 700;
 const FADE = 1100;
+
+// space for the exchange names, the dots never get there
+const NAME_ROOM = 48;
+
+// space for the currency names of the dots furthest out
+const LABEL_ROOM = 52;
 
 export class GraphScene {
   private readonly canvas: HTMLCanvasElement;
@@ -139,28 +155,15 @@ export class GraphScene {
     this.drawExchangeNames();
   };
 
-  // slowly turns the whole thing left and right, with every dot floating a bit
-  private project(time: number): Map<string, Projected> {
-    const turn = 0.2 * Math.sin(time / 7000);
-    const tilt = 0.1 * Math.sin(time / 9500);
-
+  private project(time: number): Map<string, Swung> {
     const isWide = this.isWide();
     const scale = this.scale();
-    const projected = new Map<string, Projected>();
+    const projected = new Map<string, Swung>();
 
     for (const [i, dot] of this.graph.dots.entries()) {
-      const point = this.positions.get(dot.id)!;
-      const x = point.x + 0.025 * Math.sin(time / 2300 + i * 1.7);
-      const y = point.y + 0.025 * Math.sin(time / 2900 + i * 2.3);
-
-      const turnedX = x * Math.cos(turn) + point.z * Math.sin(turn);
-      const turnedZ = point.z * Math.cos(turn) - x * Math.sin(turn);
-      const tiltedY = y * Math.cos(tilt) - turnedZ * Math.sin(tilt);
-      const depth = turnedZ * Math.cos(tilt) + y * Math.sin(tilt);
-
-      const size = 6 / (6 - depth);
-      const across = turnedX * size * scale.long;
-      const down = tiltedY * size * scale.short;
+      const { x, y, size } = swing(this.positions.get(dot.id)!, i, time);
+      const across = x * scale.long;
+      const down = y * scale.short;
 
       projected.set(dot.id, {
         x: this.width / 2 + (isWide ? across : down),
@@ -177,26 +180,29 @@ export class GraphScene {
     return this.width >= this.height;
   }
 
-  // a bit lower on a wide screen, the title is at the top
+  // the names are above the dots on a wide screen, and above and below on a phone
   private middle(): number {
-    return this.height * (this.isWide() ? 0.54 : 0.5);
+    return this.height / 2 + (this.isWide() ? NAME_ROOM / 2 - 8 : 0);
   }
 
-  // as big as fits, the dots furthest out swing to 2.3 and need room for a name
+  // as big as fits
   private scale(): Scale {
-    const long = Math.max(this.width, this.height);
-    const short = Math.min(this.width, this.height);
-    const longScale = Math.max(0, long / 2 - 55) / 2.3;
+    const width = this.width / 2 - LABEL_ROOM;
+    const height = this.height / 2 - NAME_ROOM;
+
+    const long = this.isWide() ? width : height;
+    const short = this.isWide() ? height + 12 : width;
+    const longScale = Math.max(0, long) / MAX_X;
 
     return {
       long: longScale,
-      short: Math.min(1.35 * longScale, short / 3.3),
+      short: Math.min(1.5 * longScale, Math.max(0, short) / MAX_Y),
     };
   }
 
   private drawLine(
     line: Line,
-    projected: Map<string, Projected>,
+    projected: Map<string, Swung>,
     now: number,
   ): void {
     const from = projected.get(line.from)!;
@@ -210,11 +216,27 @@ export class GraphScene {
       this.stroke(from, to, LINE_COLOR, 0.35 * flash, 5);
       this.stroke(from, to, "#a9caff", 0.75 * flash, 1.2);
     }
+
+    this.drawSpark(line, from, to, now);
+  }
+
+  // runs from the currency whose price changed to the other one
+  private drawSpark(line: Line, from: Swung, to: Swung, now: number): void {
+    const done = (now - (this.updatedAt.get(line.id) ?? -TRAVEL)) / TRAVEL;
+
+    if (done >= 1 || this.calm.matches) {
+      return;
+    }
+
+    const x = from.x + (to.x - from.x) * done;
+    const y = from.y + (to.y - from.y) * done;
+
+    this.drawGlow("#a9caff", x, y, 8, 1 - done ** 3);
   }
 
   private drawLoop(
     loop: LitLoop,
-    projected: Map<string, Projected>,
+    projected: Map<string, Swung>,
     now: number,
   ): void {
     const alpha = brightness(loop, now);
@@ -242,7 +264,7 @@ export class GraphScene {
 
   private drawDot(
     dot: Dot,
-    projected: Map<string, Projected>,
+    projected: Map<string, Swung>,
     lit: Map<string, LitLoop>,
     now: number,
   ): void {
@@ -272,7 +294,7 @@ export class GraphScene {
 
   private drawLabel(
     dot: Dot,
-    projected: Map<string, Projected>,
+    projected: Map<string, Swung>,
     lit: Map<string, LitLoop>,
   ): void {
     const { x, y, size } = projected.get(dot.id)!;
@@ -285,11 +307,15 @@ export class GraphScene {
     this.context.textBaseline = "middle";
     this.context.globalAlpha = isLit ? 1 : 0.62 * size;
     this.context.fillStyle = isLit ? "#ffffff" : "#c4d3f2";
-    this.context.fillText(
-      dot.currency,
-      x + (isLeft ? -1 : 1) * (radius + 5),
-      y,
-    );
+
+    const textX = x + (isLeft ? -1 : 1) * (radius + 5);
+
+    // a black edge, so you can read it on top of a line
+    this.context.strokeStyle = "#000000";
+    this.context.lineWidth = 4;
+    this.context.lineJoin = "round";
+    this.context.strokeText(dot.currency, textX, y);
+    this.context.fillText(dot.currency, textX, y);
   }
 
   // on the side its lines don't go to, so they don't cross the name
@@ -306,27 +332,22 @@ export class GraphScene {
 
   private drawExchangeNames(): void {
     const exchanges = new Set(this.graph.dots.map((dot) => dot.exchange));
-    const scale = this.scale();
-    const fontSize = Math.max(18, scale.long * 0.115);
 
-    this.context.font = `650 ${fontSize}px ${FONT}`;
+    this.context.font = `600 16px ${FONT}`;
+    this.context.textAlign = "center";
     this.context.globalAlpha = 1;
 
     for (const exchange of exchanges) {
       const { name, color } = exchangeInfo(exchange);
       const side = sideOf(exchange, this.graph);
+      const isBelow = !this.isWide() && side > 0;
+
+      const x = this.isWide()
+        ? this.width / 2 + side * (MAX_X / 2) * this.scale().long
+        : this.width / 2;
 
       this.context.fillStyle = color;
-
-      if (this.isWide()) {
-        const x = this.width / 2 + side * 0.6 * scale.long;
-
-        this.context.textAlign = "center";
-        this.context.fillText(name, x, this.middle() + 1.28 * scale.short);
-      } else {
-        this.context.textAlign = "left";
-        this.context.fillText(name, 0, this.middle() + side * 2 * scale.long);
-      }
+      this.context.fillText(name, x, isBelow ? this.height - 20 : 22);
     }
   }
 

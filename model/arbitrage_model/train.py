@@ -66,6 +66,21 @@ def results(model: lgb.Booster, inputs: pd.DataFrame, split: Split) -> list[Resu
     )
 
 
+# if the scores mean something, loops with a higher score should last more often
+def lasted_by_score(scores: pd.Series, survived: pd.Series) -> pd.DataFrame:
+    tenth = (scores * 10).astype(int).clip(upper=9)
+
+    return survived.groupby(tenth).agg(["size", "mean"])
+
+
+def print_by_score(scores: pd.Series, survived: pd.Series) -> None:
+    print("how many lasted, by score")
+
+    for tenth, row in lasted_by_score(scores, survived).iterrows():
+        scored = f"{tenth * 10}-{tenth * 10 + 10}%"
+        print(f"  {scored:<8}{int(row['size']):>8,} loops{row['mean']:>8.1%}")
+
+
 def print_importance(model: lgb.Booster) -> None:
     gain = pd.Series(model.feature_importance("gain"), index=model.feature_name())
     share = (gain / gain.sum()).sort_values(ascending=False)
@@ -90,6 +105,8 @@ def main() -> None:
     print_split(split)
     print()
     print_table(baselines(split) + results(model, inputs, split))
+    print()
+    print_by_score(score(model, inputs.loc[split.test.index]), split.test["survived"])
     print()
     print_importance(model)
 

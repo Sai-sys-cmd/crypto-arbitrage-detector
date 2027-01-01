@@ -1,6 +1,6 @@
 import { useState } from "react";
-import type { ProfitPoint, Total } from "../engine";
-import { dollars, percent } from "../loopText";
+import type { ProfitPoint } from "../engine";
+import { dollars } from "../loopText";
 import { ProfitChart } from "./ProfitChart";
 
 export function ProfitSummary({ points }: { points: ProfitPoint[] }) {
@@ -8,64 +8,42 @@ export function ProfitSummary({ points }: { points: ProfitPoint[] }) {
   const shown = pointedAt ?? points.at(-1);
 
   return (
-    <section>
-      <h2>If you put $1,000 into each loop</h2>
+    <section className="profit">
+      <div className="title">
+        <h2>Simulated profit, last 24 hours</h2>
+        <p>Before fees</p>
+      </div>
+
+      {shown && (
+        <dl>
+          <div className="approved">
+            <dt>Only loops the model picked</dt>
+            <dd>{dollars(shown.approved.beforeFees * 1000)}</dd>
+          </div>
+          <div className="every">
+            <dt>Every loop</dt>
+            <dd>{dollars(shown.everyLoop.beforeFees * 1000)}</dd>
+          </div>
+        </dl>
+      )}
 
       {shown ? (
-        <>
-          <p className="note">
-            Added up over the last 24 hours. The chart is before fees.
-          </p>
-
-          <ProfitChart
-            points={points}
-            pointedAt={pointedAt}
-            onPoint={setPointedAt}
-          />
-
-          <table className="totals">
-            <thead>
-              <tr>
-                <th scope="col">
-                  <span className="hidden">Which loops</span>
-                </th>
-                <th scope="col">Loops</th>
-                <th scope="col">Lasted 300&nbsp;ms</th>
-                <th scope="col">Before fees</th>
-                <th scope="col">After fees</th>
-              </tr>
-            </thead>
-
-            <tbody>
-              <TotalRow name="Every loop" id="every" total={shown.everyLoop} />
-              <TotalRow
-                name="Model's picks"
-                id="approved"
-                total={shown.approved}
-              />
-            </tbody>
-          </table>
-        </>
+        <ProfitChart
+          points={points}
+          pointedAt={pointedAt}
+          onPoint={setPointedAt}
+        />
       ) : (
-        <p className="note">
+        <p className="empty">
           No loops with a score yet. If this stays empty, check that the model
           is running.
         </p>
       )}
+
+      <p className="caption">
+        What $1,000 in each loop would make before fees. No real money is
+        traded, and normal fees are bigger than these profits.
+      </p>
     </section>
-  );
-}
-
-type TotalRowProps = { name: string; id: string; total: Total };
-
-function TotalRow({ name, id, total }: TotalRowProps) {
-  return (
-    <tr className={id}>
-      <th scope="row">{name}</th>
-      <td>{total.loops.toLocaleString("en-US")}</td>
-      <td>{total.loops > 0 ? percent(total.survived / total.loops) : "-"}</td>
-      <td>{dollars(total.beforeFees * 1000)}</td>
-      <td>{dollars(total.afterFees * 1000)}</td>
-    </tr>
   );
 }

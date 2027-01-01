@@ -81,8 +81,8 @@ export function ProfitChart({ points, pointedAt, onPoint }: Props) {
       </div>
 
       <p className="axis">
-        <span>First loop</span>
-        <span>Loop {loopCount.toLocaleString("en-US")}</span>
+        <span>0 loops</span>
+        <span>{loopCount.toLocaleString("en-US")} loops</span>
       </p>
     </div>
   );
